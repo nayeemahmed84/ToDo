@@ -245,7 +245,22 @@ export function Sidebar({
   const rootLists = lists
     .filter((list) => !list.groupId || !groups.some((group) => group.id === list.groupId))
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const moveToGroupCloseTimerRef = useRef<number | null>(null);
+  const clearMoveToGroupCloseTimer = () => {
+    if (moveToGroupCloseTimerRef.current !== null) {
+      window.clearTimeout(moveToGroupCloseTimerRef.current);
+      moveToGroupCloseTimerRef.current = null;
+    }
+  };
+  const scheduleCloseMoveToGroup = () => {
+    clearMoveToGroupCloseTimer();
+    moveToGroupCloseTimerRef.current = window.setTimeout(() => {
+      setMoveToGroupOpen(false);
+      moveToGroupCloseTimerRef.current = null;
+    }, 150);
+  };
   const openMoveToGroup = (anchor: HTMLElement) => {
+    clearMoveToGroupCloseTimer();
     setMoveToGroupPosition(getContextSubmenuPosition(anchor.getBoundingClientRect()));
     setMoveToGroupOpen(true);
   };
@@ -1136,6 +1151,7 @@ export function Sidebar({
             const canMoveDown = list.ownerUid === userId && listIndex >= 0 && listIndex < siblings.length - 1;
             const canManage = list.ownerUid === userId;
             const stopMenu = () => {
+              clearMoveToGroupCloseTimer();
               setSidebarMenu(null);
               setMoveToGroupOpen(false);
               setMoveToGroupPosition(null);
@@ -1147,7 +1163,7 @@ export function Sidebar({
                   {list.memberUids?.length ? 'Sharing options' : 'Share list'}
                 </button>
                 {canManage && (
-                  <div className="context-menu-submenu-wrap" onMouseEnter={(event) => openMoveToGroup(event.currentTarget)} onMouseLeave={() => setMoveToGroupOpen(false)}>
+                  <div className="context-menu-submenu-wrap" onMouseEnter={(event) => openMoveToGroup(event.currentTarget)} onMouseLeave={scheduleCloseMoveToGroup}>
                     <button
                       type="button"
                       role="menuitem"
@@ -1160,8 +1176,16 @@ export function Sidebar({
                       <span className="context-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h7l2 2h9v11H3z" /><path d="M12 11v5m-2-2 2 2 2-2" /></svg></span>
                       <span>Move list to…</span><span className="context-menu-arrow">›</span>
                     </button>
-                    {moveToGroupOpen && (
-                      <div className="context-menu context-menu-submenu" role="menu" aria-label="Move list to group" style={moveToGroupPosition ?? undefined}>
+                    {moveToGroupOpen && createPortal(
+                      <div
+                        className="context-menu context-menu-submenu"
+                        role="menu"
+                        aria-label="Move list to group"
+                        style={moveToGroupPosition ?? undefined}
+                        onMouseEnter={clearMoveToGroupCloseTimer}
+                        onMouseLeave={scheduleCloseMoveToGroup}
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button type="button" role="menuitem" className="context-menu-item" disabled={!list.groupId} onClick={() => { void onMoveListToGroup(list.id, null); stopMenu(); }}>
                           <span className="context-menu-icon" aria-hidden="true"><ListIcon /></span>My lists
                         </button>
@@ -1177,7 +1201,8 @@ export function Sidebar({
                             {group.title}
                           </button>
                         ))}
-                      </div>
+                      </div>,
+                      document.body
                     )}
                   </div>
                 )}

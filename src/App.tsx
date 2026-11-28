@@ -1,4 +1,5 @@
 import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   addDoc,
@@ -773,7 +774,38 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   const todayStr = getTodayStr();
+  const taskSubmenuCloseTimerRef = useRef<number | null>(null);
+  const completedMoveCloseTimerRef = useRef<number | null>(null);
+  const clearTaskSubmenuCloseTimer = () => {
+    if (taskSubmenuCloseTimerRef.current !== null) {
+      window.clearTimeout(taskSubmenuCloseTimerRef.current);
+      taskSubmenuCloseTimerRef.current = null;
+    }
+  };
+  const scheduleCloseTaskSubmenu = () => {
+    if (window.matchMedia('(max-width: 767px)').matches) return;
+    clearTaskSubmenuCloseTimer();
+    taskSubmenuCloseTimerRef.current = window.setTimeout(() => {
+      setTaskSubmenu(null);
+      taskSubmenuCloseTimerRef.current = null;
+    }, 150);
+  };
+  const clearCompletedMoveCloseTimer = () => {
+    if (completedMoveCloseTimerRef.current !== null) {
+      window.clearTimeout(completedMoveCloseTimerRef.current);
+      completedMoveCloseTimerRef.current = null;
+    }
+  };
+  const scheduleCloseCompletedMove = () => {
+    clearCompletedMoveCloseTimer();
+    completedMoveCloseTimerRef.current = window.setTimeout(() => {
+      setCompletedMoveOpen(false);
+      completedMoveCloseTimerRef.current = null;
+    }, 150);
+  };
   const openTaskSubmenu = (submenu: "move" | "copy", anchor: HTMLElement) => {
+    clearTaskSubmenuCloseTimer();
+    setTaskDatePickerOpen(false);
     setTaskSubmenuPosition(getContextSubmenuPosition(anchor.getBoundingClientRect()));
     setTaskSubmenu(submenu);
   };
@@ -6875,6 +6907,7 @@ const [gridEditText, setGridEditText] = useState('');
         const allImportant = effectiveItems.every((i) => i.important);
         const allDone = effectiveItems.every((i) => i.done);
         const closeContextMenu = (clearMulti = false) => {
+          clearTaskSubmenuCloseTimer();
           setContextMenu(null);
           setTaskSubmenu(null);
           setTaskDatePickerOpen(false);
@@ -7033,7 +7066,7 @@ const [gridEditText, setGridEditText] = useState('');
               <span className="context-menu-icon" aria-hidden="true"><ContextMenuIcon kind="calendar" /></span>
               <span>Pick a date</span>
             </button>
-            {taskDatePickerOpen && (
+            {taskDatePickerOpen && createPortal(
               <div
                 className="context-menu context-menu-submenu"
                 style={{
@@ -7060,7 +7093,8 @@ const [gridEditText, setGridEditText] = useState('');
                   }}
                   onCancel={() => setTaskDatePickerOpen(false)}
                 />
-              </div>
+              </div>,
+              document.body
             )}
           </div>
           {effectiveItems.some((i) => Boolean(i.dueDate)) && (
@@ -7093,7 +7127,7 @@ const [gridEditText, setGridEditText] = useState('');
             <span className="context-menu-icon" aria-hidden="true"><ContextMenuIcon kind="move" /></span>
             {isMulti ? `Create new list from ${effectiveItems.length} tasks` : "Create new list from this task"}
           </button>
-          <div className="context-menu-submenu-wrap" onMouseEnter={(event) => openTaskSubmenu("move", event.currentTarget)} onMouseLeave={() => { if (!window.matchMedia('(max-width: 767px)').matches) setTaskSubmenu(null); }}>
+          <div className="context-menu-submenu-wrap" onMouseEnter={(event) => openTaskSubmenu("move", event.currentTarget)} onMouseLeave={scheduleCloseTaskSubmenu}>
             <button
               type="button"
               className="context-menu-item"
@@ -7101,8 +7135,14 @@ const [gridEditText, setGridEditText] = useState('');
             >
               <span className="context-menu-icon" aria-hidden="true"><ContextMenuIcon kind="move" /></span><span>{isMulti ? "Move tasks to…" : "Move task to…"}</span><span className="context-menu-arrow">›</span>
             </button>
-            {taskSubmenu === "move" && (
-              <div className="context-menu context-menu-submenu" style={taskSubmenuPosition ?? undefined}>
+            {taskSubmenu === "move" && createPortal(
+              <div
+                className="context-menu context-menu-submenu"
+                style={taskSubmenuPosition ?? undefined}
+                onMouseEnter={clearTaskSubmenuCloseTimer}
+                onMouseLeave={scheduleCloseTaskSubmenu}
+                onClick={(e) => e.stopPropagation()}
+              >
                 {allLists.map((l) => {
                   const isCurrent = effectiveItems.every((i) => i.listId === l.id);
                   return (
@@ -7119,10 +7159,11 @@ const [gridEditText, setGridEditText] = useState('');
                     </button>
                   );
                 })}
-              </div>
+              </div>,
+              document.body
             )}
           </div>
-          <div className="context-menu-submenu-wrap" onMouseEnter={(event) => openTaskSubmenu("copy", event.currentTarget)} onMouseLeave={() => { if (!window.matchMedia('(max-width: 767px)').matches) setTaskSubmenu(null); }}>
+          <div className="context-menu-submenu-wrap" onMouseEnter={(event) => openTaskSubmenu("copy", event.currentTarget)} onMouseLeave={scheduleCloseTaskSubmenu}>
             <button
               type="button"
               className="context-menu-item"
@@ -7130,8 +7171,14 @@ const [gridEditText, setGridEditText] = useState('');
             >
               <span className="context-menu-icon" aria-hidden="true"><ContextMenuIcon kind="copy" /></span><span>{isMulti ? "Copy tasks to…" : "Copy task to…"}</span><span className="context-menu-arrow">›</span>
             </button>
-            {taskSubmenu === "copy" && (
-              <div className="context-menu context-menu-submenu" style={taskSubmenuPosition ?? undefined}>
+            {taskSubmenu === "copy" && createPortal(
+              <div
+                className="context-menu context-menu-submenu"
+                style={taskSubmenuPosition ?? undefined}
+                onMouseEnter={clearTaskSubmenuCloseTimer}
+                onMouseLeave={scheduleCloseTaskSubmenu}
+                onClick={(e) => e.stopPropagation()}
+              >
                 {allLists.map((l) => (
                   <button key={l.id} className="context-menu-item" onClick={async () => {
                     const snapshot = [...effectiveItems];
@@ -7144,7 +7191,8 @@ const [gridEditText, setGridEditText] = useState('');
                     <span>{l.title}</span>
                   </button>
                 ))}
-              </div>
+              </div>,
+              document.body
             )}
           </div>
           <button
@@ -7216,6 +7264,7 @@ const [gridEditText, setGridEditText] = useState('');
         const allInMyDay = completedItems.every((i) => i.myDayDate === todayStr);
         const allImportant = completedItems.every((i) => i.important);
         const closeCompletedMenu = () => {
+          clearCompletedMoveCloseTimer();
           setCompletedMenu(null);
           setCompletedMoveOpen(false);
           setCompletedDatePickerOpen(false);
@@ -7303,7 +7352,7 @@ const [gridEditText, setGridEditText] = useState('');
                 <span className="context-menu-icon" aria-hidden="true"><ContextMenuIcon kind="calendar" /></span>
                 <span>Pick a date</span>
               </button>
-              {completedDatePickerOpen && (
+              {completedDatePickerOpen && createPortal(
                 <div
                   className="context-menu context-menu-submenu"
                   style={{
@@ -7329,23 +7378,26 @@ const [gridEditText, setGridEditText] = useState('');
                     }}
                     onCancel={() => setCompletedDatePickerOpen(false)}
                   />
-                </div>
+                </div>,
+                document.body
               )}
             </div>
             <div className="account-popover-divider" />
             <div
               className="context-menu-submenu-wrap"
               onMouseEnter={(event) => {
+                clearCompletedMoveCloseTimer();
                 setCompletedDatePickerOpen(false);
                 setCompletedMovePosition(getContextSubmenuPosition(event.currentTarget.getBoundingClientRect()));
                 setCompletedMoveOpen(true);
               }}
-              onMouseLeave={() => setCompletedMoveOpen(false)}
+              onMouseLeave={scheduleCloseCompletedMove}
             >
               <button
                 type="button"
                 className="context-menu-item"
                 onClick={(event) => {
+                  clearCompletedMoveCloseTimer();
                   setCompletedDatePickerOpen(false);
                   setCompletedMovePosition(getContextSubmenuPosition(event.currentTarget.getBoundingClientRect()));
                   setCompletedMoveOpen((v) => !v);
@@ -7355,8 +7407,14 @@ const [gridEditText, setGridEditText] = useState('');
                 <span>Move tasks to…</span>
                 <span className="context-menu-arrow">›</span>
               </button>
-              {completedMoveOpen && (
-                <div className="context-menu context-menu-submenu" style={completedMovePosition ?? undefined}>
+              {completedMoveOpen && createPortal(
+                <div
+                  className="context-menu context-menu-submenu"
+                  style={completedMovePosition ?? undefined}
+                  onMouseEnter={clearCompletedMoveCloseTimer}
+                  onMouseLeave={scheduleCloseCompletedMove}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {allLists.map((l) => {
                     const isCurrent = selection.type === 'list' && l.id === selection.id;
                     return (
@@ -7377,7 +7435,8 @@ const [gridEditText, setGridEditText] = useState('');
                       </button>
                     );
                   })}
-                </div>
+                </div>,
+                document.body
               )}
             </div>
             <div className="account-popover-divider" />

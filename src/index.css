@@ -1836,6 +1836,7 @@ button.primary.small {
 
 .context-menu-submenu {
   position: fixed;
+  z-index: calc(var(--z-menu, 60) + 1);
   width: min(220px, calc(100vw - 16px));
   min-width: min(210px, calc(100vw - 16px));
   max-height: min(70vh, 420px);
