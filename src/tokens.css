@@ -313,6 +313,17 @@
 
 /* ============ Mobile OLED Dark & Light overrides (matches Microsoft To Do Android) ============ */
 @media (max-width: 767px) {
+  :root {
+    --text-xs: 13.5px;
+    --text-sm: 14.5px;
+    --text-md: 15.5px;
+    --text-base: 16.5px;
+    --text-lg: 17.5px;
+    --text-xl: 21px;
+    --text-2xl: 27px;
+    --text-display: 30px;
+  }
+
   :root[data-theme="dark"] {
     --color-bg: #000000;
     --color-sidebar-bg: #000000;

@@ -5683,6 +5683,10 @@ button.primary.small {
 }
 
 @media (max-width: 767px) {
+  :root {
+    font-size: 16.5px;
+  }
+
   .top-bar,
   .menu-btn,
   .sidebar-backdrop {
@@ -5749,9 +5753,13 @@ button.primary.small {
     gap: 1px;
   }
 
+  .sidebar-profile-copy strong {
+    font-size: 17px;
+  }
+
   .sidebar-profile-email {
     display: block;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--color-text-3);
     font-weight: 400;
   }
@@ -5774,11 +5782,24 @@ button.primary.small {
     background: var(--color-surface-hover);
   }
 
-  .sidebar .nav-item {
+  .sidebar .nav-item,
+  .sidebar .nav-item-main {
     min-height: 46px;
     padding: 10px 14px;
-    font-size: 16px;
+    font-size: 16.5px;
     border-radius: 0;
+  }
+
+  .sidebar .nav-label {
+    font-size: 16.5px;
+  }
+
+  .sidebar .nav-count {
+    font-size: 13.5px;
+  }
+
+  .sidebar .new-list-form input {
+    font-size: 16px;
   }
 
   .sidebar-divider {
@@ -5884,7 +5905,7 @@ button.primary.small {
     border: none;
     background: transparent;
     color: var(--color-text);
-    font-size: 17px;
+    font-size: 18px;
     outline: none;
     padding: 6px 4px;
   }
@@ -5938,7 +5959,7 @@ button.primary.small {
     border: none;
     background: transparent;
     color: var(--list-accent, var(--color-accent));
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
     border-radius: 20px;
     cursor: pointer;
@@ -5956,7 +5977,7 @@ button.primary.small {
 
   .header-title,
   .header-title-input {
-    font-size: 28px !important;
+    font-size: 30px !important;
     font-weight: 700 !important;
     line-height: 1.2;
     color: var(--list-accent, var(--color-accent));
@@ -6002,6 +6023,26 @@ button.primary.small {
     margin-bottom: 0;
   }
 
+  .task-title {
+    font-size: 16px;
+  }
+
+  .completed-toggle {
+    font-size: 14.5px;
+  }
+
+  .empty-state-title {
+    font-size: 20px;
+  }
+
+  .empty-state-copy {
+    font-size: 14.5px;
+  }
+
+  .empty-state-action {
+    font-size: 15.5px;
+  }
+
   .app-shell[data-mobile-view="search"] .tasks-scroll {
     margin: 0 -12px;
     display: flex;
@@ -6034,7 +6075,7 @@ button.primary.small {
     margin: 0;
     max-width: 300px;
     color: var(--color-text-2);
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.45;
   }
 
@@ -6128,7 +6169,7 @@ button.primary.small {
     border: none;
     background: transparent;
     color: var(--color-text);
-    font-size: 16px;
+    font-size: 17px;
     outline: none;
   }
 
@@ -6170,7 +6211,7 @@ button.primary.small {
     border: none;
     background: transparent;
     color: var(--color-text-2);
-    font-size: 14px;
+    font-size: 15px;
     padding: 6px 4px;
     white-space: nowrap;
     cursor: pointer;
@@ -6198,7 +6239,7 @@ button.primary.small {
     width: 100%;
     text-align: left;
     padding: 11px 10px;
-    font-size: 15px;
+    font-size: 16px;
     border-radius: 6px;
   }
 
@@ -6256,9 +6297,34 @@ button.primary.small {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 18px;
+    font-size: 19px;
     font-weight: 500;
     color: var(--color-text);
+  }
+
+  .detail-panel textarea.detail-title-input {
+    font-size: 22px;
+  }
+
+  .detail-panel .add-step-form input,
+  .detail-panel .detail-card.detail-my-day-card .detail-action-inline,
+  .detail-panel .detail-card.detail-action-card .detail-action-inline,
+  .detail-panel .detail-schedule-trigger {
+    font-size: 16px;
+  }
+
+  .detail-panel .detail-schedule-value {
+    font-size: 14.5px;
+  }
+
+  .detail-panel .chip-btn,
+  .detail-panel .clear-btn {
+    font-size: 14px;
+  }
+
+  :root .detail-panel .detail-footer .meta-time,
+  :root[data-theme] .detail-panel .detail-footer .meta-time {
+    font-size: 13px;
   }
 
   .detail-scroll-body {
