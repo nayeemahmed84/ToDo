@@ -3725,8 +3725,8 @@ button.primary.small {
 
 /* Screenshot-matched desktop workspace */
 .top-bar {
-  height: 34px;
-  min-height: 34px;
+  height: 38px;
+  min-height: 38px;
   padding: 0 18px;
   justify-content: flex-start;
   background: #1b1b1b;

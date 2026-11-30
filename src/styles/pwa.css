@@ -14,11 +14,21 @@ a {
 
 .top-bar {
   padding-top: env(safe-area-inset-top, 0px);
-  padding-left: max(12px, env(safe-area-inset-left, 0px));
-  padding-right: max(12px, env(safe-area-inset-right, 0px));
-  height: calc(68px + env(safe-area-inset-top, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+  height: calc(38px + env(safe-area-inset-top, 0px));
+  min-height: calc(38px + env(safe-area-inset-top, 0px));
   user-select: none;
   -webkit-user-select: none;
+}
+
+@media (max-width: 1023px) {
+  .top-bar {
+    height: calc(42px + env(safe-area-inset-top, 0px));
+    min-height: calc(42px + env(safe-area-inset-top, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+  }
 }
 
 .top-bar-spacer {
@@ -29,7 +39,7 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.14);
