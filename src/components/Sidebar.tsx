@@ -150,6 +150,7 @@ export function Sidebar({
   const [lastClickedListId, setLastClickedListId] = useState<string | null>(null);
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(() => new Set());
   const [lastClickedGroupId, setLastClickedGroupId] = useState<string | null>(null);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressedIdRef = useRef<string | null>(null);
   const menuOpenedAtRef = useRef<number>(0);
@@ -561,7 +562,16 @@ export function Sidebar({
                 aria-label={`Account menu for ${displayName}`}
               >
                 <span className="user-avatar sidebar-avatar">
-                  {user.photoURL ? <img src={user.photoURL} alt="" /> : initials}
+                  {user.photoURL && failedAvatarUrl !== user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedAvatarUrl(user.photoURL ?? null)}
+                    />
+                  ) : (
+                    initials
+                  )}
                 </span>
                 {!collapsed && (
                   <span className="sidebar-profile-copy">

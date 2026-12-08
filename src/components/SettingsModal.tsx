@@ -296,8 +296,8 @@ export function SettingsModal({
                 options={[
                   { value: 'light', label: 'Light', description: 'Crisp classic light surface' },
                   { value: 'dark', label: 'Dark', description: 'Low-glare dark workspace' },
-                  { value: 'glass-light', label: 'iOS Glass Light', description: 'Frosted translucent light' },
-                  { value: 'glass-dark', label: 'iOS Glass Dark', description: 'Frosted translucent dark' },
+                  { value: 'glass-light', label: 'Liquid Glass Light', description: 'Luminous frosted light glass' },
+                  { value: 'glass-dark', label: 'Liquid Glass Dark', description: 'Deep translucent dark glass' },
                   { value: 'system', label: 'System', description: 'Match OS appearance' },
                 ]}
                 onChange={(val) => onUpdateSettings({ themeMode: val as AppSettings['themeMode'] })}

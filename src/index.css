@@ -3439,7 +3439,7 @@ button.primary.small {
 
 @media (max-width: 1023px) {
   .menu-btn {
-    display: inline-block;
+    display: none;
   }
 
   .sidebar {
@@ -3688,7 +3688,8 @@ button.primary.small {
 
   .header-toolbar {
     max-width: 100%;
-    overflow-x: auto;
+    overflow: visible;
+    flex-wrap: wrap;
     flex: 1 0 100%;
     gap: 0.75rem;
   }
