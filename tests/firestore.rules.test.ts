@@ -20,6 +20,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 const PROJECT_ID = 'todo-pwa-rules-test';
@@ -27,6 +28,11 @@ const OWNER_UID = 'owner-uid';
 const MEMBER_UID = 'member-uid';
 const OTHER_MEMBER_UID = 'member-2-uid';
 const OUTSIDER_UID = 'outsider-uid';
+const VALID_TOKEN_1 = 'a'.repeat(64);
+const VALID_TOKEN_NO_MEMBERS = 'b'.repeat(64);
+const REVOKED_TOKEN = 'c'.repeat(64);
+const OTHER_LIST_TOKEN = 'd'.repeat(64);
+const VALID_ICAL_TOKEN = 'e'.repeat(48);
 
 describe('Firestore security rules', () => {
   let testEnv: RulesTestEnvironment;
@@ -187,29 +193,172 @@ describe('Firestore security rules', () => {
     });
   });
 
-  describe('self-join share link and unrelated users', () => {
-    it('allows signed-in user with list ID to add only their own UID via share link', async () => {
+  describe('capability-based share links, email invites, and unrelated users', () => {
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore();
+        await setDoc(doc(db, 'shareLinks', VALID_TOKEN_1), {
+          listId: 'list-1',
+          ownerUid: OWNER_UID,
+          active: true,
+          createdAtMs: Date.now(),
+        });
+        await setDoc(doc(db, 'shareLinks', VALID_TOKEN_NO_MEMBERS), {
+          listId: 'list-no-members',
+          ownerUid: OWNER_UID,
+          active: true,
+          createdAtMs: Date.now(),
+        });
+        await setDoc(doc(db, 'shareLinks', REVOKED_TOKEN), {
+          listId: 'list-1',
+          ownerUid: OWNER_UID,
+          active: false,
+          createdAtMs: Date.now(),
+        });
+        await setDoc(doc(db, 'shareLinks', OTHER_LIST_TOKEN), {
+          listId: 'list-no-members',
+          ownerUid: OWNER_UID,
+          active: true,
+          createdAtMs: Date.now(),
+        });
+        await setDoc(doc(db, 'lists', 'list-1', 'shares', 'invited@example.com'), {
+          email: 'invited@example.com',
+          role: 'member',
+          status: 'invited',
+        });
+      });
+    });
+
+    it('denies bare listId self-join without a valid invite token or verified email invite', async () => {
       const db = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
 
-      // Cannot read before joining
       await assertFails(getDoc(doc(db, 'lists', 'list-1')));
       await assertFails(getDoc(doc(db, 'lists', 'list-1', 'items', 'owner-item')));
-
-      // Self-join works both when memberUids exists and when it does not exist yet
-      await assertSucceeds(
+      await assertFails(
         updateDoc(doc(db, 'lists', 'list-1'), { memberUids: arrayUnion(OUTSIDER_UID) })
       );
-      await assertSucceeds(
+      await assertFails(
         updateDoc(doc(db, 'lists', 'list-no-members'), { memberUids: arrayUnion(OUTSIDER_UID) })
       );
+    });
 
-      // Idempotent self-join also succeeds
-      await assertSucceeds(
-        updateDoc(doc(db, 'lists', 'list-1'), { memberUids: arrayUnion(OUTSIDER_UID) })
-      );
+    it('allows signed-in user with active share token to join via atomic joinClaim batch and keeps claims private', async () => {
+      const db = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+      const memberDb = testEnv.authenticatedContext(MEMBER_UID).firestore();
 
-      // Can read after joining
+      // Join list-1 with active token
+      const batch1 = writeBatch(db);
+      batch1.set(doc(db, 'lists', 'list-1', 'joinClaims', OUTSIDER_UID), {
+        uid: OUTSIDER_UID,
+        token: VALID_TOKEN_1,
+        createdAtMs: Date.now(),
+      });
+      batch1.update(doc(db, 'lists', 'list-1'), { memberUids: arrayUnion(OUTSIDER_UID) });
+      await assertSucceeds(batch1.commit());
+
+      // Join list-no-members where memberUids does not exist yet
+      const batch2 = writeBatch(db);
+      batch2.set(doc(db, 'lists', 'list-no-members', 'joinClaims', OUTSIDER_UID), {
+        uid: OUTSIDER_UID,
+        token: VALID_TOKEN_NO_MEMBERS,
+        createdAtMs: Date.now(),
+      });
+      batch2.update(doc(db, 'lists', 'list-no-members'), { memberUids: arrayUnion(OUTSIDER_UID) });
+      await assertSucceeds(batch2.commit());
+
+      // Idempotent self-join with valid token also succeeds
+      const batch3 = writeBatch(db);
+      batch3.set(doc(db, 'lists', 'list-1', 'joinClaims', OUTSIDER_UID), {
+        uid: OUTSIDER_UID,
+        token: VALID_TOKEN_1,
+        createdAtMs: Date.now(),
+      });
+      batch3.update(doc(db, 'lists', 'list-1'), { memberUids: arrayUnion(OUTSIDER_UID) });
+      await assertSucceeds(batch3.commit());
+
+      // Can read list after joining
       await assertSucceeds(getDoc(doc(db, 'lists', 'list-1')));
+      // Other member cannot read OUTSIDER_UID's private joinClaim (token does not leak)
+      await assertFails(getDoc(doc(memberDb, 'lists', 'list-1', 'joinClaims', OUTSIDER_UID)));
+    });
+
+    it('denies joining with revoked, mismatched-list, or short share tokens', async () => {
+      const db = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+
+      const revokedBatch = writeBatch(db);
+      revokedBatch.set(doc(db, 'lists', 'list-1', 'joinClaims', OUTSIDER_UID), {
+        uid: OUTSIDER_UID,
+        token: REVOKED_TOKEN,
+        createdAtMs: Date.now(),
+      });
+      revokedBatch.update(doc(db, 'lists', 'list-1'), { memberUids: arrayUnion(OUTSIDER_UID) });
+      await assertFails(revokedBatch.commit());
+
+      const wrongListBatch = writeBatch(db);
+      wrongListBatch.set(doc(db, 'lists', 'list-1', 'joinClaims', OUTSIDER_UID), {
+        uid: OUTSIDER_UID,
+        token: OTHER_LIST_TOKEN,
+        createdAtMs: Date.now(),
+      });
+      wrongListBatch.update(doc(db, 'lists', 'list-1'), { memberUids: arrayUnion(OUTSIDER_UID) });
+      await assertFails(wrongListBatch.commit());
+
+      const shortTokenBatch = writeBatch(db);
+      shortTokenBatch.set(doc(db, 'lists', 'list-1', 'joinClaims', OUTSIDER_UID), {
+        uid: OUTSIDER_UID,
+        token: 'short-token',
+        createdAtMs: Date.now(),
+      });
+      shortTokenBatch.update(doc(db, 'lists', 'list-1'), { memberUids: arrayUnion(OUTSIDER_UID) });
+      await assertFails(shortTokenBatch.commit());
+    });
+
+    it('allows joining with verified email invite and denies unverified email', async () => {
+      const verifiedDb = testEnv
+        .authenticatedContext('invited-uid', { email: 'Invited@Example.com', email_verified: true })
+        .firestore();
+      const unverifiedDb = testEnv
+        .authenticatedContext('unverified-uid', { email: 'invited@example.com', email_verified: false })
+        .firestore();
+
+      await assertFails(
+        updateDoc(doc(unverifiedDb, 'lists', 'list-1'), { memberUids: arrayUnion('unverified-uid') })
+      );
+      await assertSucceeds(
+        updateDoc(doc(verifiedDb, 'lists', 'list-1'), { memberUids: arrayUnion('invited-uid') })
+      );
+    });
+
+    it('protects shareLinks ownership and prevents outsiders/members from managing links', async () => {
+      const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
+      const memberDb = testEnv.authenticatedContext(MEMBER_UID).firestore();
+      const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+      const newToken = 'f'.repeat(64);
+
+      await assertSucceeds(
+        setDoc(doc(ownerDb, 'shareLinks', newToken), {
+          listId: 'list-1',
+          ownerUid: OWNER_UID,
+          active: true,
+          createdAtMs: Date.now(),
+        })
+      );
+      await assertSucceeds(
+        getDocs(query(collection(ownerDb, 'shareLinks'), where('ownerUid', '==', OWNER_UID)))
+      );
+      await assertFails(
+        getDocs(query(collection(outsiderDb, 'shareLinks'), where('ownerUid', '==', OWNER_UID)))
+      );
+      await assertFails(
+        setDoc(doc(memberDb, 'shareLinks', 'm'.repeat(64)), {
+          listId: 'list-1',
+          ownerUid: MEMBER_UID,
+          active: true,
+          createdAtMs: Date.now(),
+        })
+      );
+      await assertFails(deleteDoc(doc(memberDb, 'shareLinks', VALID_TOKEN_1)));
+      await assertSucceeds(deleteDoc(doc(ownerDb, 'shareLinks', newToken)));
     });
 
     it('denies unrelated user from abusing membership updates or accessing lists/items/groups', async () => {
@@ -225,12 +374,17 @@ describe('Firestore security rules', () => {
       // Cannot duplicate existing member without joining
       await assertFails(updateDoc(listRef, { memberUids: [MEMBER_UID, MEMBER_UID] }));
       // Cannot change another field while joining
-      await assertFails(
-        updateDoc(listRef, {
-          memberUids: arrayUnion(OUTSIDER_UID),
-          title: 'Taken over',
-        })
-      );
+      const mixedBatch = writeBatch(db);
+      mixedBatch.set(doc(db, 'lists', 'list-1', 'joinClaims', OUTSIDER_UID), {
+        uid: OUTSIDER_UID,
+        token: VALID_TOKEN_1,
+        createdAtMs: Date.now(),
+      });
+      mixedBatch.update(listRef, {
+        memberUids: arrayUnion(OUTSIDER_UID),
+        title: 'Taken over',
+      });
+      await assertFails(mixedBatch.commit());
       // Cannot read or write items
       await assertFails(getDoc(doc(db, 'lists', 'list-1', 'items', 'owner-item')));
       await assertFails(
@@ -245,6 +399,76 @@ describe('Firestore security rules', () => {
       await assertFails(getDoc(doc(db, 'groups', 'group-1')));
       await assertFails(updateDoc(doc(db, 'groups', 'group-1'), { title: 'Hacked' }));
       await assertFails(deleteDoc(doc(db, 'groups', 'group-1')));
+    });
+  });
+
+  describe('icalFeeds, user profiles, size limits, and default deny', () => {
+    it('prevents icalFeeds ownerUid reassignment, short tokens, and listing', async () => {
+      const attackerDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+
+      await assertFails(
+        setDoc(doc(attackerDb, 'icalFeeds', 'short'), {
+          ownerUid: OUTSIDER_UID,
+          createdAtMs: Date.now(),
+        })
+      );
+      await assertSucceeds(
+        setDoc(doc(attackerDb, 'icalFeeds', VALID_ICAL_TOKEN), {
+          ownerUid: OUTSIDER_UID,
+          createdAtMs: Date.now(),
+        })
+      );
+      await assertSucceeds(getDoc(doc(attackerDb, 'icalFeeds', VALID_ICAL_TOKEN)));
+      await assertFails(getDocs(collection(attackerDb, 'icalFeeds')));
+      // CRITICAL: updating ownerUid to victim must fail
+      await assertFails(
+        updateDoc(doc(attackerDb, 'icalFeeds', VALID_ICAL_TOKEN), {
+          ownerUid: OWNER_UID,
+        })
+      );
+      await assertSucceeds(deleteDoc(doc(attackerDb, 'icalFeeds', VALID_ICAL_TOKEN)));
+    });
+
+    it('blocks listing /users to prevent PII enumeration while allowing direct getDoc', async () => {
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'users', OWNER_UID), {
+          displayName: 'Owner',
+          email: 'owner@example.com',
+        });
+      });
+      const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
+      const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+
+      await assertSucceeds(getDoc(doc(outsiderDb, 'users', OWNER_UID)));
+      await assertFails(getDocs(collection(outsiderDb, 'users')));
+      await assertFails(
+        setDoc(doc(outsiderDb, 'users', OWNER_UID), { displayName: 'Spoofed' })
+      );
+      await assertSucceeds(
+        setDoc(doc(ownerDb, 'users', OWNER_UID), { displayName: 'Owner Updated', email: 'owner@example.com' })
+      );
+    });
+
+    it('enforces size limits and denies unknown collections by default', async () => {
+      const ownerDb = testEnv.authenticatedContext(OWNER_UID).firestore();
+
+      await assertFails(
+        setDoc(doc(ownerDb, 'lists', 'list-1', 'items', 'huge-item'), {
+          listId: 'list-1',
+          ownerUid: OWNER_UID,
+          text: 'x'.repeat(2500),
+          done: false,
+        })
+      );
+      await assertFails(
+        updateDoc(doc(ownerDb, 'lists', 'list-1'), {
+          title: 'x'.repeat(250),
+        })
+      );
+      await assertFails(
+        setDoc(doc(ownerDb, 'unknownCollection', 'doc-1'), { foo: 'bar' })
+      );
+      await assertFails(getDoc(doc(ownerDb, 'unknownCollection', 'doc-1')));
     });
   });
 

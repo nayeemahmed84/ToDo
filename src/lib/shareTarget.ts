@@ -1,3 +1,5 @@
+import { sanitizeHttpUrl } from './security';
+
 export interface SharedFileRecord {
   name: string;
   type: string;
@@ -33,8 +35,9 @@ export function normalizeShareFields(fields: {
   const rawUrl = (fields.url || '').trim();
   const firstFileName = fields.fileNames?.find((n) => n.trim())?.trim() || '';
 
-  // Some Android apps put the URL inside `text` instead of `url`.
-  const extractedUrl = rawUrl || rawText.match(/https?:\/\/[^\s]+/i)?.[0] || '';
+  // Some Android apps put the URL inside `text` instead of `url`. Only allow http/https URLs.
+  const candidateUrl = rawUrl || rawText.match(/https?:\/\/[^\s]+/i)?.[0] || '';
+  const extractedUrl = sanitizeHttpUrl(candidateUrl) || '';
 
   const firstLineOfText = rawText.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || '';
   const title =

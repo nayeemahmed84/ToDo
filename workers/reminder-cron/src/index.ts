@@ -3,7 +3,16 @@ export interface Env {
   FIREBASE_CLIENT_EMAIL: string;
   FIREBASE_PRIVATE_KEY: string;
   REMINDER_RUN_SECRET?: string;
+  ALLOWED_ORIGINS?: string;
 }
+
+const SAFE_DOC_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function isSafeDocId(value: unknown): value is string {
+  return typeof value === 'string' && SAFE_DOC_ID_RE.test(value);
+}
+
+let cachedJwks: { keys: Array<JsonWebKey & { kid?: string }>; expiresAtMs: number } | null = null;
 
 /**
  * Reminder delivery state model (stored on each item document):
@@ -219,7 +228,7 @@ async function getGoogleAccessToken(env: Env): Promise<string> {
     }),
   });
   if (!res.ok) {
-    throw new Error(`OAuth token error: ${res.status} ${await res.text()}`);
+    throw new Error(`OAuth token error: HTTP ${res.status}`);
   }
   const data = (await res.json()) as { access_token: string };
   return data.access_token;
@@ -330,7 +339,7 @@ export async function processDueReminders(
     });
 
     if (!queryRes.ok) {
-      throw new Error(`Firestore runQuery failed: ${queryRes.status} ${await queryRes.text()}`);
+      throw new Error(`Firestore runQuery failed: HTTP ${queryRes.status}`);
     }
 
     batches++;
@@ -358,7 +367,7 @@ export async function processDueReminders(
       }
 
       const ownerUid = fields.ownerUid?.stringValue;
-      if (!ownerUid) {
+      if (!isSafeDocId(ownerUid)) {
         skippedCount++;
         continue;
       }
@@ -401,7 +410,7 @@ export async function processDueReminders(
 
       let tokensRes: Response;
       try {
-        tokensRes = await fetch(`${firestoreBase}/users/${ownerUid}/fcmTokens`, {
+        tokensRes = await fetch(`${firestoreBase}/users/${encodeURIComponent(ownerUid)}/fcmTokens`, {
           headers: { Authorization: `Bearer ${accessToken}` },
         });
       } catch {
@@ -584,11 +593,54 @@ export async function processDueReminders(
   };
 }
 
+const BASE_SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
 const CORS_HEADERS = {
+  ...BASE_SECURITY_HEADERS,
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
+
+function getCorsHeaders(request: Request, env: Env): Record<string, string> {
+  const configured = env.ALLOWED_ORIGINS
+    ?.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (!configured || configured.length === 0) {
+    return CORS_HEADERS;
+  }
+  const reqOrigin = request.headers.get('Origin') || '';
+  const matched = reqOrigin && configured.includes(reqOrigin) ? reqOrigin : configured[0];
+  return {
+    ...BASE_SECURITY_HEADERS,
+    'Access-Control-Allow-Origin': matched,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    Vary: 'Origin',
+  };
+}
+
+async function fetchGoogleJwkByKid(kid: string): Promise<(JsonWebKey & { kid?: string }) | undefined> {
+  const nowMs = Date.now();
+  if (cachedJwks && cachedJwks.expiresAtMs > nowMs) {
+    const hit = cachedJwks.keys.find((k) => k.kid === kid);
+    if (hit) return hit;
+  }
+  const jwksRes = await fetch(
+    'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
+  );
+  if (!jwksRes.ok) throw new Error('Failed to fetch Google JWKs');
+  const cacheControl = jwksRes.headers.get('Cache-Control') || '';
+  const maxAgeMatch = /max-age=(\d+)/i.exec(cacheControl);
+  const ttlSec = maxAgeMatch ? Math.min(3600, Math.max(60, Number(maxAgeMatch[1]))) : 900;
+  const jwks = (await jwksRes.json()) as { keys: Array<JsonWebKey & { kid?: string }> };
+  cachedJwks = { keys: jwks.keys, expiresAtMs: nowMs + ttlSec * 1000 };
+  return jwks.keys.find((k) => k.kid === kid);
+}
 
 function base64UrlDecode(str: string): Uint8Array {
   const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
@@ -616,6 +668,7 @@ async function verifyFirebaseIdToken(
     aud?: string;
     sub?: string;
     exp?: number;
+    iat?: number;
     name?: string;
     email?: string;
   };
@@ -626,15 +679,13 @@ async function verifyFirebaseIdToken(
     throw new Error('Invalid token issuer');
   }
   if (payload.aud !== projectId) throw new Error('Invalid token audience');
-  if (!payload.sub) throw new Error('Missing token subject');
+  if (!isSafeDocId(payload.sub)) throw new Error('Missing token subject');
   if (!payload.exp || payload.exp <= now) throw new Error('Token expired');
+  if (typeof payload.iat === 'number' && payload.iat > now + 300) {
+    throw new Error('Token issued in the future');
+  }
 
-  const jwksRes = await fetch(
-    'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
-  );
-  if (!jwksRes.ok) throw new Error('Failed to fetch Google JWKs');
-  const jwks = (await jwksRes.json()) as { keys: Array<JsonWebKey & { kid?: string }> };
-  const jwk = jwks.keys.find((k) => k.kid === header.kid);
+  const jwk = await fetchGoogleJwkByKid(header.kid);
   if (!jwk) throw new Error('Matching JWK not found');
 
   const cryptoKey = await crypto.subtle.importKey(
@@ -661,8 +712,9 @@ async function sendFcmToUser(
   uid: string,
   dataPayload: Record<string, string>
 ): Promise<number> {
+  if (!isSafeDocId(uid)) return 0;
   const firestoreBase = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
-  const tokensRes = await fetch(`${firestoreBase}/users/${uid}/fcmTokens`, {
+  const tokensRes = await fetch(`${firestoreBase}/users/${encodeURIComponent(uid)}/fcmTokens`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!tokensRes.ok) return 0;
@@ -718,13 +770,16 @@ async function notifyShareActivity(
   body: { listId?: string; itemId?: string; action?: string; text?: string }
 ): Promise<{ sent: number }> {
   const { listId, itemId = '', action = 'updated', text = 'a task' } = body;
-  if (!listId) throw new Error('Missing listId');
+  if (!isSafeDocId(listId)) throw new Error('Invalid listId');
+  const safeItemId = isSafeDocId(itemId) ? itemId : '';
+  const safeActorName = String(actorName || 'A collaborator').slice(0, 80);
+  const safeText = String(text || 'a task').slice(0, 200);
 
   const accessToken = await getGoogleAccessToken(env);
   const projectId = env.FIREBASE_PROJECT_ID;
   const firestoreBase = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
 
-  const listRes = await fetch(`${firestoreBase}/lists/${listId}`, {
+  const listRes = await fetch(`${firestoreBase}/lists/${encodeURIComponent(listId)}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!listRes.ok) throw new Error('List not found');
@@ -763,9 +818,9 @@ async function notifyShareActivity(
   let sent = 0;
   for (const uid of recipients) {
     sent += await sendFcmToUser(accessToken, projectId, uid, {
-      title: listTitle,
-      body: `${actorName} ${verb}: ${text}`,
-      taskId: itemId,
+      title: listTitle.slice(0, 120),
+      body: `${safeActorName} ${verb}: ${safeText}`,
+      taskId: safeItemId,
       listId,
       url: '/',
     });
@@ -878,7 +933,7 @@ export async function handleIcalFeedRequest(request: Request, env: Env): Promise
   }
   const feedDoc = (await feedRes.json()) as FirestoreDocument;
   const ownerUid = feedDoc.fields?.ownerUid?.stringValue;
-  if (!ownerUid) {
+  if (!isSafeDocId(ownerUid)) {
     return new Response('Calendar feed not found', { status: 404, headers: CORS_HEADERS });
   }
 
@@ -937,7 +992,7 @@ export async function handleIcalFeedRequest(request: Request, env: Env): Promise
       ...CORS_HEADERS,
       'Content-Type': 'text/calendar; charset=utf-8',
       'Content-Disposition': 'inline; filename="todo-tasks.ics"',
-      'Cache-Control': 'no-cache, max-age=300',
+      'Cache-Control': 'private, max-age=300',
     },
   });
 }
@@ -947,30 +1002,31 @@ export default {
     ctx.waitUntil(processDueReminders(env));
   },
   async fetch(request: Request, env: Env) {
+    const corsHeaders = getCorsHeaders(request, env);
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: corsHeaders });
     }
     const url = new URL(request.url);
     if (url.pathname === '/run') {
       if (request.method !== 'POST') {
         return Response.json(
           { error: 'Method Not Allowed' },
-          { status: 405, headers: { ...CORS_HEADERS, Allow: 'POST, OPTIONS' } }
+          { status: 405, headers: { ...corsHeaders, Allow: 'POST, OPTIONS' } }
         );
       }
       if (!(await isAuthorizedManualRun(request, env))) {
         return Response.json(
           { error: 'Unauthorized' },
-          { status: 401, headers: CORS_HEADERS }
+          { status: 401, headers: corsHeaders }
         );
       }
       try {
         const result = await processDueReminders(env);
-        return Response.json(result, { headers: CORS_HEADERS });
+        return Response.json(result, { headers: corsHeaders });
       } catch {
         return Response.json(
           { error: 'Failed to process reminders' },
-          { status: 500, headers: CORS_HEADERS }
+          { status: 500, headers: corsHeaders }
         );
       }
     }
@@ -979,7 +1035,7 @@ export default {
         const authHeader = request.headers.get('Authorization') || '';
         const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
         if (!idToken) {
-          return Response.json({ error: 'Missing Bearer token' }, { status: 401, headers: CORS_HEADERS });
+          return Response.json({ error: 'Missing Bearer token' }, { status: 401, headers: corsHeaders });
         }
         const actor = await verifyFirebaseIdToken(idToken, env.FIREBASE_PROJECT_ID);
         const body = (await request.json()) as {
@@ -989,11 +1045,13 @@ export default {
           text?: string;
         };
         const result = await notifyShareActivity(env, actor.uid, actor.name, body);
-        return Response.json(result, { headers: CORS_HEADERS });
+        return Response.json(result, { headers: corsHeaders });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        const status = msg.startsWith('Forbidden') ? 403 : 400;
-        return Response.json({ error: msg }, { status, headers: CORS_HEADERS });
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.startsWith('Forbidden')) {
+          return Response.json({ error: 'Forbidden' }, { status: 403, headers: corsHeaders });
+        }
+        return Response.json({ error: 'Invalid request' }, { status: 400, headers: corsHeaders });
       }
     }
     if (url.pathname === '/ical' && (request.method === 'GET' || request.method === 'HEAD')) {
@@ -1007,6 +1065,6 @@ export default {
         return new Response('Failed to generate calendar feed', { status: 500, headers: CORS_HEADERS });
       }
     }
-    return new Response('todo-reminder-cron worker is running', { headers: CORS_HEADERS });
+    return new Response('todo-reminder-cron worker is running', { headers: corsHeaders });
   },
 };

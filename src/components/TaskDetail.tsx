@@ -249,7 +249,21 @@ export function TaskDetail({
     }
     const lower = att.name.toLowerCase();
     if (att.type === 'application/pdf' || lower.endsWith('.pdf')) {
-      const url = URL.createObjectURL(blob);
+      // Verify PDF magic header and force application/pdf MIME type so disguised HTML/SVG cannot execute in an iframe
+      const header = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+      const isRealPdf =
+        header.length === 5 &&
+        header[0] === 0x25 && // %
+        header[1] === 0x50 && // P
+        header[2] === 0x44 && // D
+        header[3] === 0x46 && // F
+        header[4] === 0x2d; // -
+      if (!isRealPdf) {
+        await handleDownloadAttachment(att);
+        return;
+      }
+      const pdfBlob = new Blob([blob], { type: 'application/pdf' });
+      const url = URL.createObjectURL(pdfBlob);
       setPreviewModal({ attId: att.id, name: att.name, url, kind: 'pdf' });
       return;
     }

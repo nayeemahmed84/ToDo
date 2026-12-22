@@ -1,10 +1,12 @@
 import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { sanitizeHttpsUrl } from './security';
 
 export function getIcalWorkerBaseUrl(): string | null {
   const raw = (import.meta.env.VITE_NOTIFY_WORKER_URL as string | undefined)?.trim();
-  if (!raw) return null;
-  return raw.replace(/\/+$/, '');
+  const safe = sanitizeHttpsUrl(raw, true);
+  if (!safe) return null;
+  return safe.replace(/\/+$/, '');
 }
 
 export function buildIcalFeedUrls(token: string): { httpsUrl: string; webcalUrl: string } | null {

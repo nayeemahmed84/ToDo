@@ -38,15 +38,100 @@
 
 :root[data-theme="dark"] .toolbar-icon-button {
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
 }
 
 :root[data-theme="dark"] .toolbar-icon-button:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.15);
 }
 
-:root[data-theme="dark"] .settings-action-btn.primary {
-  color: #111111;
+:root[data-theme="dark"] .sidebar-search {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+:root[data-theme="dark"] .sidebar-search:focus-within {
+  border-color: color-mix(in srgb, var(--color-accent) 65%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+:root[data-theme="dark"] .nav-item,
+:root[data-theme="dark"] .nav-item-row,
+:root[data-theme="dark"] .new-list-form {
+  border-radius: 8px;
+}
+
+:root[data-theme="dark"] .nav-item.active,
+:root[data-theme="dark"] .nav-item-row.active .nav-item-main {
+  border-radius: 8px;
+}
+
+:root[data-theme="dark"] .task-row {
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+
+:root[data-theme="dark"] .task-row.selected {
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-task-row-bg));
+  border-color: color-mix(in srgb, var(--color-accent) 52%, transparent);
+}
+
+:root[data-theme="dark"] .add-task-row {
+  border-radius: 10px;
+}
+
+:root[data-theme="dark"] .add-task-row:focus-within {
+  border-color: color-mix(in srgb, var(--color-accent) 65%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent), 0 6px 20px rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme="dark"] .detail-card,
+:root[data-theme="dark"] .detail-note-card,
+:root[data-theme="dark"] .detail-steps-card,
+:root[data-theme="dark"] .detail-section-card {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme="dark"] .detail-panel .detail-action-inline.active,
+:root[data-theme="dark"] .detail-panel .detail-action.active,
+:root[data-theme="dark"] .detail-schedule-trigger.active {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+:root[data-theme="dark"] .kanban-column {
+  background: #262626;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .kanban-card {
+  background: #303030;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .kanban-card:hover {
+  background: #363636;
+}
+
+:root[data-theme="dark"] .planned-cal-cell {
+  background: #272727;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+:root[data-theme="dark"] .planned-cal-cell.selected {
+  background: color-mix(in srgb, var(--color-accent) 16%, #272727);
+}
+
+:root[data-theme="dark"] .command-palette-card {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-theme="dark"] .mobile-quick-add-sheet {
+  border-radius: 16px 16px 0 0;
+  border-top-color: rgba(255, 255, 255, 0.1);
 }
 
 @media (max-width: 767px) {

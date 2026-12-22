@@ -1,6 +1,7 @@
 import type { AppSettings } from '../components/SettingsModal';
 import type { TodoGroup, TodoItem, TodoList } from '../types/todo';
 import { createZipBytes, isZipBytes, readZipBytes } from './zipArchive';
+import { safeJsonParse } from './security';
 
 export const BACKUP_SCHEMA_VERSION = 2;
 
@@ -297,7 +298,7 @@ export async function parseBackupBytes(bytes: Uint8Array): Promise<ParsedBackupP
     }
     let parsed: unknown;
     try {
-      parsed = JSON.parse(new TextDecoder().decode(manifestBytes));
+      parsed = safeJsonParse(new TextDecoder().decode(manifestBytes));
     } catch {
       throw new Error('Invalid backup archive: backup.json is not valid JSON.');
     }
@@ -306,7 +307,7 @@ export async function parseBackupBytes(bytes: Uint8Array): Promise<ParsedBackupP
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(new TextDecoder().decode(bytes));
+    parsed = safeJsonParse(new TextDecoder().decode(bytes));
   } catch {
     throw new Error('Invalid backup file: expected a .zip archive or valid .json file.');
   }

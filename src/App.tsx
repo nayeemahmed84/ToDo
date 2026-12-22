@@ -4,7 +4,6 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   addDoc,
   arrayRemove,
-  arrayUnion,
   collection,
   collectionGroup,
   deleteDoc,
@@ -108,6 +107,13 @@ import {
   type PredictiveBackTarget,
 } from './lib/predictiveBack';
 import { blobToDataUrl, compressBackgroundImage, isSupportedImageFile } from './lib/imageCompression';
+import {
+  isValidFirestoreDocId,
+  isValidShareToken,
+  sanitizeBackgroundImageUrl,
+  sanitizeImportedSettings,
+} from './lib/security';
+import { joinListWithInvite } from './lib/shareLinks';
 import {
   notifyListCollaborators,
   registerDevicePushToken,
@@ -714,8 +720,13 @@ export function App() {
           ? 'dark'
           : 'light';
     document.documentElement.setAttribute('data-theme', resolvedTheme);
-    const topBarColor = getComputedStyle(document.documentElement).getPropertyValue('--color-top-bar-bg').trim();
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', topBarColor);
+    const styles = getComputedStyle(document.documentElement);
+    const metaThemeColor =
+      styles.getPropertyValue('--color-meta-theme').trim() ||
+      styles.getPropertyValue('--color-top-bar-bg').trim();
+    if (metaThemeColor) {
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', metaThemeColor);
+    }
   }, [darkMode, appSettings.themeMode]);
 
   useEffect(() => {
@@ -1409,46 +1420,69 @@ const [gridEditText, setGridEditText] = useState('');
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramListId = params.get('join') || params.get('share');
-    if (paramListId) {
+    const paramToken = params.get('token');
+    if (paramListId && isValidFirestoreDocId(paramListId)) {
       try {
         sessionStorage.setItem('todo.pendingShareListId', paramListId);
+        if (paramToken && isValidShareToken(paramToken)) {
+          sessionStorage.setItem('todo.pendingShareToken', paramToken);
+        } else {
+          sessionStorage.removeItem('todo.pendingShareToken');
+        }
       } catch {
         // ignore storage errors
       }
     }
 
     if (!user) return;
-    let joinListId = paramListId;
+    let joinListId = paramListId && isValidFirestoreDocId(paramListId) ? paramListId : null;
+    let joinToken = paramToken && isValidShareToken(paramToken) ? paramToken : null;
     if (!joinListId) {
       try {
-        joinListId = sessionStorage.getItem('todo.pendingShareListId');
+        const storedId = sessionStorage.getItem('todo.pendingShareListId');
+        const storedToken = sessionStorage.getItem('todo.pendingShareToken');
+        joinListId = storedId && isValidFirestoreDocId(storedId) ? storedId : null;
+        joinToken = storedToken && isValidShareToken(storedToken) ? storedToken : null;
       } catch {
         joinListId = null;
+        joinToken = null;
       }
     }
     if (!joinListId) return;
 
-    updateDoc(doc(db, 'lists', joinListId), {
-      memberUids: arrayUnion(user.uid),
+    const clearPending = () => {
+      try {
+        sessionStorage.removeItem('todo.pendingShareListId');
+        sessionStorage.removeItem('todo.pendingShareToken');
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    joinListWithInvite({
+      listId: joinListId,
+      userUid: user.uid,
+      token: joinToken,
     })
       .then(() => {
-        try {
-          sessionStorage.removeItem('todo.pendingShareListId');
-        } catch {
-          // ignore storage errors
-        }
+        clearPending();
         setSelection({ type: 'list', id: joinListId });
         if (paramListId) {
           window.history.replaceState({}, '', window.location.pathname);
         }
       })
       .catch((err) => {
-        try {
-          sessionStorage.removeItem('todo.pendingShareListId');
-        } catch {
-          // ignore storage errors
+        clearPending();
+        if (paramListId) {
+          window.history.replaceState({}, '', window.location.pathname);
         }
-        setError(err instanceof Error ? err.message : 'Failed to join list');
+        setError(
+          err instanceof Error && err.message.toLowerCase().includes('permission')
+            ? 'This invite link is missing a valid token or has been revoked.'
+            : err instanceof Error
+              ? err.message
+              : 'Failed to join list'
+        );
       });
   }, [user]);
 
@@ -2369,11 +2403,12 @@ const [gridEditText, setGridEditText] = useState('');
       ? appSettings.smartThemes?.[selection.id]
       : undefined;
   const searchTheme = appSettings.smartThemes?.['search'];
-  const customBackgroundUrl = mobileView === 'search'
+  const rawCustomBackgroundUrl = mobileView === 'search'
     ? (searchTheme?.background === 'custom' ? searchTheme.customBackgroundUrl ?? null : null)
     : selection.type === 'list'
       ? (currentList?.customBackgroundActive ? currentList.backgroundImageUrl ?? null : null)
       : (smartTheme?.background === 'custom' ? smartTheme.customBackgroundUrl ?? null : null);
+  const customBackgroundUrl = sanitizeBackgroundImageUrl(rawCustomBackgroundUrl);
   const availableCustomBackgrounds = useMemo(() => {
     const saved = appSettings.customBackgrounds ?? [];
     const seen = new Set(saved.map((b) => b.url));
@@ -3532,7 +3567,10 @@ const [gridEditText, setGridEditText] = useState('');
       }
 
       if (manifest.settings && typeof manifest.settings === 'object') {
-        updateAppSettings(manifest.settings);
+        const safeSettings = sanitizeImportedSettings(manifest.settings);
+        if (Object.keys(safeSettings).length > 0) {
+          updateAppSettings(safeSettings);
+        }
       }
 
       try {
@@ -8028,15 +8066,19 @@ const [gridEditText, setGridEditText] = useState('');
                 })
               }
               onInviteEmail={async (email) => {
-                await addDoc(collection(db, "lists", targetList.id, "shares"), {
-                  email, role: "member", status: "invited", createdAt: serverTimestamp(),
+                const normalizedEmail = email.trim().toLowerCase();
+                await setDoc(doc(db, 'lists', targetList.id, 'shares', normalizedEmail), {
+                  email: normalizedEmail,
+                  role: 'member',
+                  status: 'invited',
+                  createdAt: serverTimestamp(),
                 });
                 // Silently grant Drive read access for existing attachments if Drive session is active
                 void syncListDrivePermissions({
                   list: targetList,
                   items: allItems,
                   currentUid: user.uid,
-                  extraEmails: [email],
+                  extraEmails: [normalizedEmail],
                   interactive: false,
                 }).catch(() => {});
               }}

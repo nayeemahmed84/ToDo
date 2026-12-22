@@ -74,6 +74,10 @@ if (!projectId) {
   console.warn('[enable-apis] Could not detect Firebase project ID (.firebaserc or .env.local). Skipping API check.');
   process.exit(strict ? 1 : 0);
 }
+if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
+  console.error('[enable-apis] Refusing to run with invalid GCP project ID format.');
+  process.exit(1);
+}
 
 console.log(`[enable-apis] Ensuring required free-tier APIs are enabled for project "${projectId}"...`);
 

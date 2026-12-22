@@ -4,6 +4,12 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { TodoList } from '../types/todo';
 import { appConfirm } from '../lib/appDialog';
+import {
+  buildShareLinkUrl,
+  createOrRotateShareLink,
+  getActiveShareLink,
+  revokeShareLinksForList,
+} from '../lib/shareLinks';
 
 interface UserProfile {
   displayName?: string | null;
@@ -36,11 +42,37 @@ export function ShareDialog({
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [driveSyncing, setDriveSyncing] = useState(false);
   const [driveSyncMsg, setDriveSyncMsg] = useState<string | null>(null);
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [shareLinkLoading, setShareLinkLoading] = useState(false);
+  const [shareLinkError, setShareLinkError] = useState<string | null>(null);
 
   const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   const isOwner = list.ownerUid === user.uid;
   const members = (list.memberUids ?? []).filter((mid) => mid !== list.ownerUid);
+
+  useEffect(() => {
+    if (!isOwner) {
+      setShareToken(null);
+      return;
+    }
+    let cancelled = false;
+    setShareLinkLoading(true);
+    setShareLinkError(null);
+    getActiveShareLink(list.id, user.uid)
+      .then((link) => {
+        if (!cancelled) setShareToken(link?.token ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setShareLinkError('Could not load invite link status.');
+      })
+      .finally(() => {
+        if (!cancelled) setShareLinkLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, list.id, user.uid]);
 
   useEffect(() => {
     const uidsToFetch = [list.ownerUid, ...members].filter((uid) => uid && uid !== user.uid);
@@ -86,7 +118,42 @@ export function ShareDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const shareUrl = `${window.location.origin}/?share=${encodeURIComponent(list.id)}`;
+  const shareUrl = shareToken ? buildShareLinkUrl(list.id, shareToken) : '';
+
+  const handleCreateOrRotateLink = async () => {
+    setShareLinkLoading(true);
+    setShareLinkError(null);
+    try {
+      const link = await createOrRotateShareLink(list.id, user.uid);
+      setShareToken(link.token);
+      setCopied(false);
+    } catch (err) {
+      setShareLinkError(err instanceof Error ? err.message : 'Could not create invite link.');
+    } finally {
+      setShareLinkLoading(false);
+    }
+  };
+
+  const handleRevokeLink = async () => {
+    const ok = await appConfirm({
+      title: 'Revoke invite link',
+      message: 'Anyone using the current invite link will no longer be able to join. Current members keep access.',
+      confirmLabel: 'Revoke',
+      danger: true,
+    });
+    if (!ok) return;
+    setShareLinkLoading(true);
+    setShareLinkError(null);
+    try {
+      await revokeShareLinksForList(list.id, user.uid);
+      setShareToken(null);
+      setCopied(false);
+    } catch (err) {
+      setShareLinkError(err instanceof Error ? err.message : 'Could not revoke invite link.');
+    } finally {
+      setShareLinkLoading(false);
+    }
+  };
 
   const handleInvite = async (e: FormEvent) => {
     e.preventDefault();
@@ -183,28 +250,65 @@ export function ShareDialog({
           })}
         </div>
 
-        <div>
-          <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '6px' }}>Invitation link</div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <input
-              type="text"
-              readOnly
-              value={shareUrl}
-              style={{ flex: 1, padding: '6px 8px', fontSize: '0.82rem', background: 'var(--color-bg)', color: 'var(--color-text)', border: '1px solid var(--color-border)', borderRadius: '4px' }}
-            />
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => {
-                navigator.clipboard?.writeText(shareUrl);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              {copied ? 'Copied ✓' : 'Copy link'}
-            </button>
+        {isOwner && (
+          <div>
+            <div style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '6px' }}>Invitation link</div>
+            {shareUrl ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareUrl}
+                    aria-label="Private invitation link"
+                    style={{ flex: 1, padding: '6px 8px', fontSize: '0.82rem', background: 'var(--color-bg)', color: 'var(--color-text)', border: '1px solid var(--color-border)', borderRadius: '4px' }}
+                  />
+                  <button
+                    type="button"
+                    className="chip-btn"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(shareUrl);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                  >
+                    {copied ? 'Copied ✓' : 'Copy link'}
+                  </button>
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="chip-btn"
+                    disabled={shareLinkLoading}
+                    onClick={() => void handleCreateOrRotateLink()}
+                  >
+                    Rotate link
+                  </button>
+                  <button
+                    type="button"
+                    className="chip-btn"
+                    disabled={shareLinkLoading}
+                    onClick={() => void handleRevokeLink()}
+                  >
+                    Revoke link
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="chip-btn"
+                disabled={shareLinkLoading}
+                onClick={() => void handleCreateOrRotateLink()}
+              >
+                {shareLinkLoading ? 'Loading…' : 'Create invite link'}
+              </button>
+            )}
+            {shareLinkError && (
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-danger)', marginTop: '4px' }}>{shareLinkError}</div>
+            )}
           </div>
-        </div>
+        )}
 
         {isOwner && (
           <form onSubmit={handleInvite} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -295,7 +399,7 @@ export function ShareDialog({
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
           <div style={{ fontSize: '0.8rem', color: 'var(--color-text-2)' }}>
-            Anyone with this link and an account can join and edit this list.
+            Anyone with an active invite link and an account can join and edit this list. Rotate or revoke anytime.
           </div>
           <button
             type="button"

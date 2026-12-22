@@ -100,7 +100,7 @@
 .tag-filter-chip.active {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: var(--color-text-inverse);
+  color: var(--color-on-accent);
 }
 
 .tag-filter-count {
@@ -124,28 +124,28 @@
 }
 
 .prio-p1, .task-meta-badge.prio-p1 {
-  background: rgba(209, 52, 56, 0.16);
-  color: var(--color-danger);
+  background: var(--color-prio-p1-bg);
+  color: var(--color-prio-p1);
 }
 
 .prio-p2, .task-meta-badge.prio-p2 {
-  background: rgba(245, 158, 11, 0.16);
-  color: #d97706;
+  background: var(--color-prio-p2-bg);
+  color: var(--color-prio-p2);
 }
 
 .prio-p3, .task-meta-badge.prio-p3 {
-  background: rgba(59, 130, 246, 0.16);
-  color: var(--color-accent-text);
+  background: var(--color-prio-p3-bg);
+  color: var(--color-prio-p3);
 }
 
 .prio-p4, .task-meta-badge.prio-p4 {
-  background: var(--color-surface-hover);
-  color: var(--color-text-2);
+  background: var(--color-prio-p4-bg);
+  color: var(--color-prio-p4);
 }
 
 .task-meta-blocked {
-  background: rgba(245, 158, 11, 0.15);
-  color: #d97706;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
   font-weight: 600;
 }
 
@@ -416,25 +416,25 @@
 .detail-seg-option.is-effort.active {
   background: var(--color-selected);
   color: var(--color-accent-text);
-  border-color: rgba(74, 108, 247, 0.35);
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
 }
 
 .detail-seg-option.prio-p1.active {
-  background: rgba(209, 52, 56, 0.18);
-  color: var(--color-danger);
-  border-color: rgba(209, 52, 56, 0.42);
+  background: var(--color-prio-p1-bg);
+  color: var(--color-prio-p1);
+  border-color: color-mix(in srgb, var(--color-prio-p1) 42%, transparent);
 }
 
 .detail-seg-option.prio-p2.active {
-  background: rgba(245, 158, 11, 0.18);
-  color: #f59e0b;
-  border-color: rgba(245, 158, 11, 0.42);
+  background: var(--color-prio-p2-bg);
+  color: var(--color-prio-p2);
+  border-color: color-mix(in srgb, var(--color-prio-p2) 42%, transparent);
 }
 
 .detail-seg-option.prio-p3.active {
-  background: var(--color-selected);
-  color: var(--color-accent-text);
-  border-color: rgba(74, 108, 247, 0.38);
+  background: var(--color-prio-p3-bg);
+  color: var(--color-prio-p3);
+  border-color: color-mix(in srgb, var(--color-prio-p3) 40%, transparent);
 }
 
 .detail-seg-option.prio-p4.active {
@@ -869,7 +869,7 @@
   border-radius: 8px;
   border: none;
   background: var(--color-accent);
-  color: var(--color-text-inverse);
+  color: var(--color-on-accent);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -887,8 +887,8 @@
 }
 
 .focus-done-btn {
-  color: #16a34a;
-  border-color: rgba(22, 163, 74, 0.35);
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 38%, transparent);
 }
 
 .focus-timer-pill {
@@ -1461,7 +1461,7 @@
 
 .insights-action-btn {
   background: var(--color-accent);
-  color: var(--color-text-inverse);
+  color: var(--color-on-accent);
   border-color: var(--color-accent);
 }
 
@@ -2113,7 +2113,7 @@
 
 .rn-link-btn-primary {
   background: var(--color-accent);
-  color: var(--color-text-inverse, #ffffff);
+  color: var(--color-on-accent);
   font-weight: 600;
 }
 
@@ -2686,14 +2686,14 @@
 }
 
 .focus-secondary-btn.focus-done-btn {
-  background: rgba(22, 163, 74, 0.14);
-  border-color: rgba(22, 163, 74, 0.38);
-  color: #22c55e;
+  background: var(--color-success-bg);
+  border-color: color-mix(in srgb, var(--color-success) 38%, transparent);
+  color: var(--color-success);
 }
 
 .focus-secondary-btn.focus-done-btn:hover:not(:disabled) {
-  background: rgba(22, 163, 74, 0.24);
-  border-color: rgba(34, 197, 94, 0.55);
+  background: color-mix(in srgb, var(--color-success) 22%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 56%, transparent);
 }
 
 /* Modal close button polish */
@@ -2782,7 +2782,7 @@
 }
 
 .detail-drive-pill:hover:not(:disabled) {
-  background: var(--color-hover, rgba(255, 255, 255, 0.08));
+  background: var(--color-surface-hover);
   color: var(--color-text);
   border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
 }
@@ -2793,28 +2793,15 @@
 }
 
 .detail-drive-pill.connected {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.28);
-  color: #34d399;
+  background: var(--color-success-bg);
+  border-color: color-mix(in srgb, var(--color-success) 32%, transparent);
+  color: var(--color-success);
 }
 
 .detail-drive-pill.connected:hover:not(:disabled) {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(16, 185, 129, 0.45);
-  color: #6ee7b7;
-}
-
-:root[data-theme="light"] .detail-drive-pill.connected,
-:root[data-theme="glass-light"] .detail-drive-pill.connected {
-  background: rgba(16, 185, 129, 0.1);
-  border-color: rgba(16, 185, 129, 0.3);
-  color: #059669;
-}
-
-:root[data-theme="light"] .detail-drive-pill.connected:hover:not(:disabled),
-:root[data-theme="glass-light"] .detail-drive-pill.connected:hover:not(:disabled) {
-  background: rgba(16, 185, 129, 0.16);
-  color: #047857;
+  background: color-mix(in srgb, var(--color-success) 20%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 48%, transparent);
+  color: var(--color-success);
 }
 
 .detail-drive-pill-dot {
@@ -2847,7 +2834,7 @@
   font-size: 0.8rem;
   padding: 6px 8px;
   border-radius: 8px;
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.05));
+  background: var(--color-surface-2);
   border: 1px solid var(--color-border);
 }
 
@@ -2892,26 +2879,15 @@
 }
 
 .settings-banner.success {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.35);
-  color: #34d399;
-}
-
-:root[data-theme="light"] .settings-banner.success,
-:root[data-theme="glass-light"] .settings-banner.success {
-  color: #047857;
-  background: rgba(16, 185, 129, 0.1);
+  background: var(--color-success-bg);
+  border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
+  color: var(--color-success);
 }
 
 .settings-banner.error {
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.35);
-  color: #f87171;
-}
-
-:root[data-theme="light"] .settings-banner.error,
-:root[data-theme="glass-light"] .settings-banner.error {
-  color: #b91c1c;
+  background: var(--color-danger-bg);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
+  color: var(--color-danger);
 }
 
 .settings-banner-icon {
@@ -2993,33 +2969,18 @@
 }
 
 .settings-card-icon-wrap.drive {
-  background: rgba(16, 185, 129, 0.14);
-  color: #34d399;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .settings-card-icon-wrap.calendar {
-  background: rgba(99, 102, 241, 0.14);
-  color: #818cf8;
+  background: var(--color-info-bg);
+  color: var(--color-info);
 }
 
 .settings-card-icon-wrap.feed {
-  background: rgba(245, 158, 11, 0.14);
-  color: #fbbf24;
-}
-
-:root[data-theme="light"] .settings-card-icon-wrap.drive,
-:root[data-theme="glass-light"] .settings-card-icon-wrap.drive {
-  color: #059669;
-}
-
-:root[data-theme="light"] .settings-card-icon-wrap.calendar,
-:root[data-theme="glass-light"] .settings-card-icon-wrap.calendar {
-  color: #4f46e5;
-}
-
-:root[data-theme="light"] .settings-card-icon-wrap.feed,
-:root[data-theme="glass-light"] .settings-card-icon-wrap.feed {
-  color: #d97706;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
 }
 
 .settings-card-heading {
@@ -3053,7 +3014,7 @@
   font-size: 0.76rem;
   padding: 1px 5px;
   border-radius: 5px;
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.08));
+  background: var(--color-surface-2);
 }
 
 .settings-status-pill {
@@ -3075,22 +3036,17 @@
 }
 
 .settings-status-pill.connected {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-}
-
-:root[data-theme="light"] .settings-status-pill.connected,
-:root[data-theme="glass-light"] .settings-status-pill.connected {
-  color: #059669;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .settings-status-pill.warn {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
 }
 
 .settings-status-pill.idle {
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.08));
+  background: var(--color-surface-2);
   color: var(--color-text-2);
 }
 
@@ -3108,7 +3064,7 @@
   padding: 9px 13px;
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.05));
+  background: var(--color-surface-2);
   color: var(--color-text);
   font-size: 0.83rem;
   font-weight: 600;
@@ -3118,7 +3074,7 @@
 }
 
 .settings-btn:hover:not(:disabled) {
-  background: var(--color-hover, rgba(255, 255, 255, 0.1));
+  background: var(--color-surface-hover);
   border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
 }
 
@@ -3132,19 +3088,14 @@
 }
 
 .settings-btn.primary {
-  background: var(--color-accent, #8ab4f8);
+  background: var(--color-accent);
   border-color: transparent;
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .settings-btn.primary,
-:root[data-theme="glass-light"] .settings-btn.primary {
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 .settings-btn.primary:hover:not(:disabled) {
   filter: brightness(1.06);
-  background: var(--color-accent, #8ab4f8);
+  background: var(--color-accent-hover);
 }
 
 .settings-btn.full {
@@ -3187,7 +3138,7 @@
 }
 
 .settings-link-btn.danger:hover:not(:disabled) {
-  color: #f87171;
+  color: var(--color-danger);
 }
 
 .settings-footer-dot {
@@ -3200,7 +3151,7 @@
   padding: 12px;
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.04));
+  background: var(--color-surface-2);
   font-size: 0.8rem;
   display: flex;
   flex-direction: column;
@@ -3218,7 +3169,7 @@
 }
 
 .settings-preflight-warnings {
-  color: #f59e0b;
+  color: var(--color-warning);
   font-size: 0.76rem;
 }
 
@@ -3250,9 +3201,9 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: 9px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fbbf24;
+  background: var(--color-warning-bg);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 32%, transparent);
+  color: var(--color-warning);
   font-size: 0.78rem;
 }
 
@@ -3358,13 +3309,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-accent, #8ab4f8);
-  color: #0f172a;
-}
-
-:root[data-theme="light"] .settings-about-mark,
-:root[data-theme="glass-light"] .settings-about-mark {
-  color: #ffffff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .settings-about-name {
@@ -3378,7 +3324,7 @@
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.08));
+  background: var(--color-surface-2);
   color: var(--color-text-2);
 }
 
@@ -3399,15 +3345,15 @@
   padding: 8px 10px;
   border-radius: 9px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.04));
+  background: var(--color-surface-2);
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .detail-upload-progress.stage-done {
-  border-color: rgba(16, 185, 129, 0.4);
-  background: rgba(16, 185, 129, 0.1);
+  border-color: color-mix(in srgb, var(--color-success) 42%, transparent);
+  background: var(--color-success-bg);
 }
 
 .detail-upload-progress-row {
@@ -3436,31 +3382,26 @@
 }
 
 .detail-upload-progress.stage-done .detail-upload-progress-pct {
-  color: #34d399;
+  color: var(--color-success);
 }
 
 .detail-upload-progress-track {
   width: 100%;
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-surface-active);
   overflow: hidden;
-}
-
-:root[data-theme="light"] .detail-upload-progress-track,
-:root[data-theme="glass-light"] .detail-upload-progress-track {
-  background: rgba(15, 23, 42, 0.1);
 }
 
 .detail-upload-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--color-accent, #8ab4f8);
+  background: var(--color-accent);
   transition: width 160ms ease;
 }
 
 .detail-upload-progress.stage-done .detail-upload-progress-fill {
-  background: #10b981;
+  background: var(--color-success);
 }
 
 /* Background Photo Source Chooser (Local Device + Google Photos) */
@@ -3472,7 +3413,7 @@
   padding: 6px;
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface-2, rgba(255, 255, 255, 0.05));
+  background: var(--color-surface-2);
 }
 
 .bg-source-btn {

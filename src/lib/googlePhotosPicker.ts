@@ -1,5 +1,6 @@
 import { GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, type User } from 'firebase/auth';
 import { auth } from './firebase';
+import { isTrustedGoogleUrl } from './security';
 
 export const GOOGLE_PHOTOS_PICKER_SCOPE =
   'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
@@ -162,6 +163,9 @@ export async function pickPhotoFromGooglePhotos(options: {
 
   const session = (await createRes.json()) as PickerSessionResponse;
   const sessionId = session.id;
+  if (!session.pickerUri || !isTrustedGoogleUrl(session.pickerUri, ['google.com', 'photospicker.google.com'])) {
+    throw new Error('Google Photos Picker returned an untrusted picker URL.');
+  }
   const pickerUrl = `${session.pickerUri}/autoclose`;
   const pollMs = parseGoogleDurationMs(session.pollingConfig?.pollInterval, 2000);
 
@@ -235,6 +239,9 @@ export async function pickPhotoFromGooglePhotos(options: {
     const baseUrl = picked?.mediaFile?.baseUrl;
     if (!baseUrl) {
       throw new Error('Selected item did not contain a downloadable image.');
+    }
+    if (!isTrustedGoogleUrl(baseUrl, ['googleusercontent.com', 'googleapis.com'])) {
+      throw new Error('Google Photos Picker returned an untrusted image URL.');
     }
     const mimeType = picked.mediaFile?.mimeType || 'image/jpeg';
     if (!mimeType.startsWith('image/')) {

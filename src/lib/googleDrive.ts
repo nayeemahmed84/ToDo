@@ -194,7 +194,7 @@ async function findOrCreateFolder(
   const cached = folderIdCache.get(cacheKey);
   if (cached) return cached;
 
-  const escapedName = name.replace(/'/g, "\\'");
+  const escapedName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const parentClause = parentId ? ` and '${parentId}' in parents` : '';
   const q = `mimeType='application/vnd.google-apps.folder' and name='${escapedName}' and trashed=false${parentClause}`;
   const searchUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1`;
@@ -252,8 +252,9 @@ export function buildMultipartDrivePayload(params: {
   const metaPart = encoder.encode(
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(params.metadata)}\r\n`
   );
+  const safeMimeType = (params.mimeType || 'application/octet-stream').replace(/[\r\n]/g, '').trim() || 'application/octet-stream';
   const fileHeader = encoder.encode(
-    `--${boundary}\r\nContent-Type: ${params.mimeType || 'application/octet-stream'}\r\n\r\n`
+    `--${boundary}\r\nContent-Type: ${safeMimeType}\r\n\r\n`
   );
   const closing = encoder.encode(`\r\n--${boundary}--`);
 
@@ -394,7 +395,7 @@ export async function findDriveFileByName(
   folder: 'Attachments' | 'Backups'
 ): Promise<string | null> {
   const folderId = await ensureAppDriveFolder(token, folder);
-  const escaped = fileName.replace(/'/g, "\\'");
+  const escaped = fileName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const q = `'${folderId}' in parents and name='${escaped}' and trashed=false`;
   const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`;
   const res = await driveFetch(token, url);

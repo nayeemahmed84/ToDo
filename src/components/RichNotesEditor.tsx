@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { editorElementToMarkdown, markdownToEditorHtml } from '../lib/richNotes';
+import { sanitizeHttpUrl } from '../lib/security';
 import { InsertLinkModal } from './InsertLinkModal';
 
 interface RichNotesEditorProps {
@@ -443,11 +444,14 @@ export function RichNotesEditor({
     const target = e.target as HTMLElement | null;
     if (!target) return;
 
-    // Clicking a link opens it in a new tab
+    // Clicking a link opens it in a new tab (only http/https URLs allowed)
     const link = target.closest('a');
-    if (link && link.href) {
+    if (link && link.getAttribute('href')) {
       e.preventDefault();
-      window.open(link.href, '_blank', 'noopener,noreferrer');
+      const safeUrl = sanitizeHttpUrl(link.getAttribute('href'));
+      if (safeUrl) {
+        window.open(safeUrl, '_blank', 'noopener,noreferrer');
+      }
       return;
     }
 
@@ -460,6 +464,15 @@ export function RichNotesEditor({
       }
       syncFromDom(true);
     }
+  };
+
+  const handleEditorPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const plain = e.clipboardData.getData('text/plain');
+    if (!plain) return;
+    document.execCommand('insertText', false, plain);
+    syncFromDom(false);
+    refreshActiveFormats();
   };
 
   return (
@@ -584,6 +597,7 @@ export function RichNotesEditor({
         onMouseUp={refreshActiveFormats}
         onKeyDown={handleKeyDown}
         onClick={handleEditorClick}
+        onPaste={handleEditorPaste}
         onBlur={() => syncFromDom(true)}
       />
 

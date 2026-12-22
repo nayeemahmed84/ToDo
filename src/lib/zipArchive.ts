@@ -120,9 +120,22 @@ export function isZipBytes(bytes: Uint8Array): boolean {
   );
 }
 
+const MAX_ZIP_ENTRIES = 2000;
+const MAX_ZIP_TOTAL_BYTES = 100 * 1024 * 1024; // 100 MB safety cap
+
+function isSafeArchiveEntryName(name: string): boolean {
+  if (!name || name.length > 260) return false;
+  if (name.includes('\0') || name.includes('\\') || name.startsWith('/')) return false;
+  const segments = name.split('/');
+  return segments.every((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+}
+
 export function readZipBytes(bytes: Uint8Array): Map<string, Uint8Array> {
   if (!isZipBytes(bytes)) {
     throw new Error('File is not a valid ZIP archive.');
+  }
+  if (bytes.length > MAX_ZIP_TOTAL_BYTES) {
+    throw new Error('ZIP archive exceeds the maximum supported size (100 MB).');
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const decoder = new TextDecoder();
@@ -141,10 +154,14 @@ export function readZipBytes(bytes: Uint8Array): Map<string, Uint8Array> {
   }
 
   const entryCount = view.getUint16(eocdOffset + 10, true);
+  if (entryCount > MAX_ZIP_ENTRIES) {
+    throw new Error(`ZIP archive contains too many entries (max ${MAX_ZIP_ENTRIES}).`);
+  }
   const centralDirOffset = view.getUint32(eocdOffset + 16, true);
   const entries = new Map<string, Uint8Array>();
 
   let pos = centralDirOffset;
+  let totalBytes = 0;
   for (let i = 0; i < entryCount; i++) {
     if (pos + 46 > bytes.length || view.getUint32(pos, true) !== 0x02014b50) {
       throw new Error('Corrupted ZIP archive: invalid central directory entry.');
@@ -155,11 +172,25 @@ export function readZipBytes(bytes: Uint8Array): Map<string, Uint8Array> {
     }
     const expectedCrc = view.getUint32(pos + 16, true);
     const compressedSize = view.getUint32(pos + 20, true);
+    const uncompressedSize = view.getUint32(pos + 24, true);
+    if (compressedSize !== uncompressedSize) {
+      throw new Error('Corrupted ZIP archive: mismatched stored entry sizes.');
+    }
+    totalBytes += compressedSize;
+    if (totalBytes > MAX_ZIP_TOTAL_BYTES) {
+      throw new Error('ZIP archive exceeds the maximum supported extracted size (100 MB).');
+    }
     const nameLen = view.getUint16(pos + 28, true);
     const extraLen = view.getUint16(pos + 30, true);
     const commentLen = view.getUint16(pos + 32, true);
     const localOffset = view.getUint32(pos + 42, true);
     const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    if (!isSafeArchiveEntryName(name)) {
+      throw new Error('Corrupted ZIP archive: unsafe entry path.');
+    }
+    if (entries.has(name)) {
+      throw new Error(`Corrupted ZIP archive: duplicate entry ${name}.`);
+    }
 
     if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) {
       throw new Error(`Corrupted ZIP archive: invalid local header for ${name}.`);

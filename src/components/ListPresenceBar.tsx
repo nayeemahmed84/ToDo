@@ -1,4 +1,5 @@
 import { formatTypingLabel, getPeerInitials, ListPresencePeer } from '../lib/presence';
+import { sanitizeHttpsUrl } from '../lib/security';
 
 interface ListPresenceBarProps {
   activePeers: ListPresencePeer[];
@@ -23,16 +24,19 @@ export function ListPresenceBar({ activePeers, typingPeers }: ListPresenceBarPro
           title={`Viewing now: ${namesSummary}`}
           aria-label={`${activePeers.length} collaborator${activePeers.length === 1 ? '' : 's'} viewing this list: ${namesSummary}`}
         >
-          {visiblePeers.map((peer) => (
-            <span key={peer.uid} className="presence-avatar" title={peer.displayName}>
-              {peer.photoURL ? (
-                <img src={peer.photoURL} alt={peer.displayName} referrerPolicy="no-referrer" />
-              ) : (
-                <span className="presence-avatar-initials">{getPeerInitials(peer.displayName)}</span>
-              )}
-              <span className="presence-online-dot" aria-hidden="true" />
-            </span>
-          ))}
+          {visiblePeers.map((peer) => {
+            const safePhotoUrl = sanitizeHttpsUrl(peer.photoURL);
+            return (
+              <span key={peer.uid} className="presence-avatar" title={peer.displayName}>
+                {safePhotoUrl ? (
+                  <img src={safePhotoUrl} alt={peer.displayName} referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="presence-avatar-initials">{getPeerInitials(peer.displayName)}</span>
+                )}
+                <span className="presence-online-dot" aria-hidden="true" />
+              </span>
+            );
+          })}
           {overflowCount > 0 && (
             <span className="presence-avatar presence-avatar-overflow">+{overflowCount}</span>
           )}

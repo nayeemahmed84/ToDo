@@ -19,7 +19,7 @@
   width: 26px;
   height: 26px;
   border-radius: 999px;
-  background: var(--color-surface-elevated, var(--color-surface));
+  background: var(--color-surface-elevated);
   border: 2px solid var(--color-bg, #1f1f1f);
   color: var(--color-text);
   font-size: 10px;
@@ -68,7 +68,7 @@
   border-radius: 999px;
   background: var(--color-surface, rgba(255, 255, 255, 0.1));
   border: 1px solid var(--color-border, rgba(255, 255, 255, 0.14));
-  color: var(--color-text-muted, var(--color-text));
+  color: var(--color-text-2);
   font-size: 0.78rem;
   line-height: 1.2;
   white-space: nowrap;
@@ -128,7 +128,7 @@
   flex-direction: column;
   gap: 6px;
   font-size: 0.85rem;
-  color: var(--color-text-muted, var(--color-text));
+  color: var(--color-text-2);
 }
 
 .share-target-field input,
@@ -176,7 +176,7 @@
 
 .share-target-files-label {
   font-size: 0.82rem;
-  color: var(--color-text-muted, var(--color-text));
+  color: var(--color-text-2);
 }
 
 .share-target-file-list {
@@ -208,28 +208,28 @@
 
 .share-target-file-size {
   font-size: 0.76rem;
-  color: var(--color-text-muted);
+  color: var(--color-text-2);
 }
 
 .share-target-file-remove {
   border: none;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text-2);
   cursor: pointer;
   padding: 2px 6px;
   border-radius: 6px;
 }
 
 .share-target-file-remove:hover {
-  background: var(--color-hover, rgba(255, 255, 255, 0.08));
+  background: var(--color-surface-hover);
   color: var(--color-text);
 }
 
 .share-target-error {
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(239, 68, 68, 0.14);
-  color: #ef4444;
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
   font-size: 0.84rem;
 }
 

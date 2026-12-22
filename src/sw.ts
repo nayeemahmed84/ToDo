@@ -133,7 +133,8 @@ self.addEventListener('push', (event) => {
   const payload = raw.data ?? raw.notification ?? {};
   const title = payload.title || 'To Do Reminder';
   const body = payload.body || 'You have a scheduled task reminder.';
-  const url = payload.url || '/';
+  const rawUrl = typeof payload.url === 'string' ? payload.url.trim() : '/';
+  const url = rawUrl.startsWith('/') && !rawUrl.startsWith('//') && !rawUrl.includes('\\') ? rawUrl : '/';
 
   const actions = payload.taskId
     ? [
@@ -166,7 +167,11 @@ self.addEventListener('notificationclick', (event) => {
   const taskId = data.taskId ?? null;
   const listId = data.listId ?? null;
 
-  let targetUrl = data.url || '/';
+  const rawDataUrl = typeof data.url === 'string' ? data.url.trim() : '/';
+  let targetUrl =
+    rawDataUrl.startsWith('/') && !rawDataUrl.startsWith('//') && !rawDataUrl.includes('\\')
+      ? rawDataUrl
+      : '/';
   if (action === 'complete' && taskId) {
     targetUrl = `/?action=notif-complete&taskId=${encodeURIComponent(taskId)}${listId ? `&listId=${encodeURIComponent(listId)}` : ''}`;
   } else if ((action === 'snooze-15' || action === 'snooze-60') && taskId) {

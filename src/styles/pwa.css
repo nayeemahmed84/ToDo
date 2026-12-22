@@ -114,7 +114,7 @@ a {
   border-radius: 8px;
   border: none;
   background: var(--color-accent);
-  color: var(--color-text-inverse);
+  color: var(--color-on-accent);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -204,7 +204,7 @@ a {
 .task-swipe-delete-bg {
   position: absolute;
   inset: 0;
-  background: #dc2626;
+  background: var(--color-danger);
   color: #fff;
   display: flex;
   align-items: center;

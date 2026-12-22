@@ -69,7 +69,14 @@
 :root[data-theme="light"] .sidebar-search {
   background: var(--color-search-bg);
   border: 1px solid var(--color-border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+:root[data-theme="light"] .sidebar-search:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
 
 :root[data-theme="light"] .sidebar-search input {
@@ -95,10 +102,17 @@
   background: #EAE9E8;
 }
 
+:root[data-theme="light"] .nav-item,
+:root[data-theme="light"] .nav-item-row,
+:root[data-theme="light"] .new-list-form {
+  border-radius: 8px;
+}
+
 :root[data-theme="light"] .nav-item.active,
 :root[data-theme="light"] .nav-item-row.active .nav-item-main {
   background: var(--color-selected);
   color: var(--color-accent-text);
+  border-radius: 8px;
 }
 
 :root[data-theme="light"] .nav-item.active .nav-label,
@@ -166,20 +180,23 @@
 }
 
 :root[data-theme="light"] .task-row {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--color-task-border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
   color: var(--color-text);
 }
 
 :root[data-theme="light"] .task-row:hover {
   background: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
 :root[data-theme="light"] .task-row.selected {
-  background: #EFF6FC;
+  background: #EDF4FE;
   border-color: var(--color-accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
 
 :root[data-theme="light"] .task-title {
@@ -207,19 +224,24 @@
 }
 
 :root[data-theme="light"] .add-task-row {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
 :root[data-theme="light"] .add-task-row:hover {
-  background: rgba(255, 255, 255, 0.98);
+  background: #FFFFFF;
 }
 
 :root[data-theme="light"] .add-task-row:focus-within {
   background: #FFFFFF;
   border-color: var(--color-accent);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 18%, transparent), 0 6px 20px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .add-task-checkbox {
+  color: var(--color-accent);
 }
 
 :root[data-theme="light"] .add-task-top-row input {
@@ -294,7 +316,41 @@
 :root[data-theme="light"] .detail-section-card {
   background: #FAF9F8;
   border-color: var(--color-border);
+  border-radius: 8px;
   color: var(--color-text);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .detail-card.detail-my-day-card,
+:root[data-theme="light"] .detail-card.detail-action-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+:root[data-theme="light"] .detail-card.detail-my-day-card .detail-action-inline,
+:root[data-theme="light"] .detail-card.detail-action-card .detail-action-inline,
+:root[data-theme="light"] .detail-schedule-trigger {
+  padding-left: 14px;
+  padding-right: 14px;
+  border-radius: 0;
+}
+
+:root[data-theme="light"] .detail-schedule-trigger {
+  color: var(--color-text-2);
+}
+
+:root[data-theme="light"] .detail-schedule-trigger:hover,
+:root[data-theme="light"] .detail-schedule-trigger[aria-expanded="true"],
+:root[data-theme="light"] .detail-panel .detail-action-inline:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+:root[data-theme="light"] .detail-panel .detail-action-inline.active,
+:root[data-theme="light"] .detail-panel .detail-action.active,
+:root[data-theme="light"] .detail-schedule-trigger.active {
+  color: var(--color-accent-text);
+  font-weight: 600;
 }
 
 :root[data-theme="light"] .detail-panel .detail-title-input,
@@ -373,5 +429,50 @@
 
 :root[data-theme="light"] .app-dialog-btn-cancel:hover {
   background: var(--color-surface-active);
+}
+
+:root[data-theme="light"] .kanban-column {
+  background: #F3F2F1;
+  border-color: var(--color-border);
+}
+
+:root[data-theme="light"] .kanban-card {
+  background: #FFFFFF;
+  border-color: var(--color-task-border);
+  box-shadow: var(--shadow-card);
+}
+
+:root[data-theme="light"] .kanban-card:hover {
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .planned-cal-cell {
+  background: #FFFFFF;
+  border-color: var(--color-border);
+}
+
+:root[data-theme="light"] .planned-cal-cell.selected {
+  background: var(--color-selected);
+}
+
+:root[data-theme="light"] .mobile-quick-add-sheet {
+  background: #FFFFFF;
+  border-top-color: var(--color-border);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .mobile-list-topbar,
+:root[data-theme="light"] .mobile-search-topbar {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+}
+
+:root[data-theme="light"] .mobile-list-topbar button,
+:root[data-theme="light"] .mobile-search-topbar button,
+:root[data-theme="light"] .mobile-back-btn,
+:root[data-theme="light"] .mobile-topbar-icon-btn {
+  color: var(--color-text);
 }
 

@@ -136,4 +136,33 @@ describe('reminder worker /run endpoint protection', () => {
     await expect(pending[0]).resolves.toMatchObject({ checked: 0, sent: 0 });
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
+
+  it('sets security headers and enforces ALLOWED_ORIGINS when configured', async () => {
+    const res = await worker.fetch(
+      new Request('https://worker.example/', {
+        headers: { Origin: 'https://evil.example' },
+      }),
+      makeEnv({ ALLOWED_ORIGINS: 'https://todo-app.web.app' })
+    );
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://todo-app.web.app');
+    expect(res.headers.get('Vary')).toBe('Origin');
+  });
+
+  it('rejects /notify-share errors without leaking raw internal error messages', async () => {
+    const res = await worker.fetch(
+      new Request('https://worker.example/notify-share', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer not-a-real-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ listId: '../users/victim' }),
+      }),
+      makeEnv()
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Invalid request' });
+  });
 });
