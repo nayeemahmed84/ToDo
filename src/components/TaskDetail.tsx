@@ -1,6 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import {
+  getPredictiveBackSurfaceStyle,
+  type PredictiveBackDirection,
+} from '../lib/predictiveBack';
 import { CustomCalendarPicker } from './CustomCalendarPicker';
 import { EmojiText } from '../lib/emoji';
 import {
@@ -56,6 +60,8 @@ interface TaskDetailProps {
   typingPeers?: ListPresencePeer[];
   onTypingActivity?: (context: TypingContext | null, taskId?: string | null) => void;
   exiting?: boolean;
+  predictiveBackProgress?: number;
+  predictiveBackDirection?: PredictiveBackDirection;
   onStartFocus?: (item: TodoItem, minutes?: number) => void;
   onDriveConnected?: () => void;
   onClose: () => void;
@@ -75,6 +81,8 @@ export function TaskDetail({
   typingPeers = [],
   onTypingActivity,
   exiting = false,
+  predictiveBackProgress = 0,
+  predictiveBackDirection = 1,
   onStartFocus,
   onDriveConnected,
   onClose,
@@ -441,8 +449,20 @@ export function TaskDetail({
     };
   }, [remindOptionsOpen, dueDateOptionsOpen, repeatOptionsOpen, remindPickerOpen, duePickerOpen]);
 
+  const isPredictiveSwiping = predictiveBackProgress > 0;
+
   return (
-    <aside className={`detail-panel ${exiting ? 'exiting' : ''}`} style={{ width: `${paneWidth}px` }}>
+    <aside
+      className={`detail-panel ${exiting ? 'exiting' : ''}${isPredictiveSwiping ? ' predictive-back-active' : ''}`}
+      style={{
+        width: `${paneWidth}px`,
+        ...getPredictiveBackSurfaceStyle(predictiveBackProgress, predictiveBackDirection, {
+          maxTranslateX: 38,
+          minScale: 0.92,
+          maxRadiusPx: 24,
+        }),
+      }}
+    >
       <div
         onPointerDown={startResize}
         title="Drag to resize"

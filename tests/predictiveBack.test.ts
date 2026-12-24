@@ -45,10 +45,46 @@ describe('mobile predictive back navigation', () => {
     expect(resolveMobileBackAction(baseState)).toBe('none');
   });
 
-  it('targets settings and shortcuts surfaces for interactive edge swipes', () => {
+  it('closes transient mobile overlays before lower navigation levels', () => {
+    expect(
+      resolveMobileBackAction({ ...baseState, mobileAddOpen: true, mobileView: 'list' })
+    ).toBe('close-mobile-add');
+    expect(
+      resolveMobileBackAction({ ...baseState, commandPaletteOpen: true, selectedItemId: 't1', mobileView: 'list' })
+    ).toBe('close-command-palette');
+    expect(
+      resolveMobileBackAction({ ...baseState, insightsOpen: true, mobileView: 'list' })
+    ).toBe('close-insights');
+    expect(
+      resolveMobileBackAction({ ...baseState, templatesOpen: true, mobileView: 'list' })
+    ).toBe('close-templates');
+    expect(
+      resolveMobileBackAction({ ...baseState, shareListOpen: true, mobileView: 'list' })
+    ).toBe('close-share');
+    expect(
+      resolveMobileBackAction({ ...baseState, printListOpen: true, mobileView: 'list' })
+    ).toBe('close-print');
+    expect(
+      resolveMobileBackAction({ ...baseState, whatsNewOpen: true, mobileView: 'list' })
+    ).toBe('close-whats-new');
+    expect(
+      resolveMobileBackAction({ ...baseState, filterModalOpen: true, mobileView: 'list' })
+    ).toBe('close-filter-modal');
+    expect(
+      resolveMobileBackAction({ ...baseState, listMenuOpen: true, mobileView: 'list' })
+    ).toBe('close-list-menu');
+    expect(
+      resolveMobileBackAction({ ...baseState, mobileSearchMenuOpen: true, mobileView: 'search' })
+    ).toBe('close-search-menu');
+  });
+
+  it('targets settings, shortcuts, detail, and main surfaces for interactive edge swipes', () => {
     expect(resolveEdgeSwipeTarget({ ...baseState, settingsOpen: true })).toBe('settings');
     expect(resolveEdgeSwipeTarget({ ...baseState, shortcutsOpen: true })).toBe('shortcuts');
+    expect(resolveEdgeSwipeTarget({ ...baseState, selectedItemId: 't1', mobileView: 'list' })).toBe('detail');
     expect(resolveEdgeSwipeTarget({ ...baseState, mobileView: 'list' })).toBe('main');
+    expect(resolveEdgeSwipeTarget({ ...baseState, mobileAddOpen: true, mobileView: 'list' })).toBeNull();
+    expect(resolveEdgeSwipeTarget({ ...baseState, commandPaletteOpen: true, selectedItemId: 't1' })).toBeNull();
     expect(resolveEdgeSwipeTarget(baseState)).toBeNull();
   });
 

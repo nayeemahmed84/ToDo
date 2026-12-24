@@ -5,11 +5,21 @@ export const EDGE_SWIPE_MAX_DISTANCE_PX = 140;
 export const EDGE_SWIPE_COMMIT_DISTANCE_PX = 60;
 
 export type PredictiveBackDirection = 1 | -1;
-export type PredictiveBackTarget = 'settings' | 'shortcuts' | 'main' | null;
+export type PredictiveBackTarget = 'settings' | 'shortcuts' | 'detail' | 'main' | null;
 
 export interface MobileBackNavState {
   settingsOpen: boolean;
   shortcutsOpen: boolean;
+  commandPaletteOpen?: boolean;
+  insightsOpen?: boolean;
+  templatesOpen?: boolean;
+  shareListOpen?: boolean;
+  printListOpen?: boolean;
+  whatsNewOpen?: boolean;
+  filterModalOpen?: boolean;
+  mobileAddOpen?: boolean;
+  listMenuOpen?: boolean;
+  mobileSearchMenuOpen?: boolean;
   taskDatePickerOpen: boolean;
   contextMenuOpen: boolean;
   selectedCount: number;
@@ -20,6 +30,16 @@ export interface MobileBackNavState {
 export type MobileBackAction =
   | 'close-settings'
   | 'close-shortcuts'
+  | 'close-command-palette'
+  | 'close-insights'
+  | 'close-templates'
+  | 'close-share'
+  | 'close-print'
+  | 'close-whats-new'
+  | 'close-filter-modal'
+  | 'close-mobile-add'
+  | 'close-list-menu'
+  | 'close-search-menu'
   | 'close-date-picker'
   | 'close-context-menu'
   | 'clear-selection'
@@ -33,6 +53,16 @@ export type MobileBackAction =
 export function resolveMobileBackAction(state: MobileBackNavState): MobileBackAction {
   if (state.settingsOpen) return 'close-settings';
   if (state.shortcutsOpen) return 'close-shortcuts';
+  if (state.commandPaletteOpen) return 'close-command-palette';
+  if (state.insightsOpen) return 'close-insights';
+  if (state.templatesOpen) return 'close-templates';
+  if (state.shareListOpen) return 'close-share';
+  if (state.printListOpen) return 'close-print';
+  if (state.whatsNewOpen) return 'close-whats-new';
+  if (state.filterModalOpen) return 'close-filter-modal';
+  if (state.mobileAddOpen) return 'close-mobile-add';
+  if (state.listMenuOpen) return 'close-list-menu';
+  if (state.mobileSearchMenuOpen) return 'close-search-menu';
   if (state.taskDatePickerOpen) return 'close-date-picker';
   if (state.contextMenuOpen) return 'close-context-menu';
   if (state.selectedCount > 0) return 'clear-selection';
@@ -47,7 +77,24 @@ export function resolveMobileBackAction(state: MobileBackNavState): MobileBackAc
 export function resolveEdgeSwipeTarget(state: MobileBackNavState): PredictiveBackTarget {
   if (state.settingsOpen) return 'settings';
   if (state.shortcutsOpen) return 'shortcuts';
-  if (state.selectedItemId !== null || state.mobileView !== 'home') return 'main';
+  if (
+    state.commandPaletteOpen ||
+    state.insightsOpen ||
+    state.templatesOpen ||
+    state.shareListOpen ||
+    state.printListOpen ||
+    state.whatsNewOpen ||
+    state.filterModalOpen ||
+    state.mobileAddOpen ||
+    state.listMenuOpen ||
+    state.mobileSearchMenuOpen ||
+    state.contextMenuOpen ||
+    state.taskDatePickerOpen
+  ) {
+    return null;
+  }
+  if (state.selectedItemId !== null) return 'detail';
+  if (state.mobileView !== 'home') return 'main';
   return null;
 }
 

@@ -136,7 +136,9 @@
 
 @media (max-width: 767px) {
   :root[data-theme="dark"] .mobile-list-topbar {
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, transparent 100%);
+    background: linear-gradient(180deg, rgba(24, 24, 24, 0.92) 0%, rgba(24, 24, 24, 0.72) 100%);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
   }
 }
 

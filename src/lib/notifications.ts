@@ -35,13 +35,22 @@ async function getMessagingInstance(): Promise<Messaging | null> {
   return messagingPromise;
 }
 
+function isIosLikeDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
 function getPlatformLabel(): string {
   const ua = navigator.userAgent || '';
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const prefix = isStandalone ? 'pwa' : 'web';
-  if (/iPhone|iPad|iPod/i.test(ua)) return `${prefix}-ios`;
+  if (isIosLikeDevice()) return `${prefix}-ios`;
   if (/Android/i.test(ua)) return `${prefix}-android`;
   if (/Mac/i.test(ua)) return `${prefix}-mac`;
   if (/Windows/i.test(ua)) return `${prefix}-windows`;
@@ -67,11 +76,10 @@ export function isNotificationApiSupported(): boolean {
 
 export function isIosNonStandalone(): boolean {
   if (typeof window === 'undefined') return false;
-  const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return isIos && !isStandalone;
+  return isIosLikeDevice() && !isStandalone;
 }
 
 export async function registerDevicePushToken(

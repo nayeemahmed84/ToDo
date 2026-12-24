@@ -33,7 +33,7 @@ import { Sidebar } from './components/Sidebar';
 import { TaskDetail } from './components/TaskDetail';
 import { SyncStatus, TopBar } from './components/TopBar';
 import { PwaManager } from './components/PwaManager';
-import { PwaSharePayload, updateAppBadge } from './lib/pwa';
+import { isIOSDevice, isStandaloneMode, PwaSharePayload, updateAppBadge } from './lib/pwa';
 import type { AppSettings } from './components/SettingsModal';
 import { CustomCalendarPicker } from './components/CustomCalendarPicker';
 import { AppDialogModal } from './components/AppDialogModal';
@@ -828,9 +828,11 @@ export function App() {
     target: PredictiveBackTarget;
     progress: number;
     direction: PredictiveBackDirection;
-  }>({ target: null, progress: 0, direction: 1 });
+    ready: boolean;
+  }>({ target: null, progress: 0, direction: 1, ready: false });
   const settingsHistoryPushedRef = useRef(false);
   const shortcutsHistoryPushedRef = useRef(false);
+  const overlayHistoryPushedRef = useRef(false);
   const selectionHistoryPushedRef = useRef(false);
   const detailHistoryPushedRef = useRef(false);
   const mobileViewHistoryPushedRef = useRef(false);
@@ -838,6 +840,16 @@ export function App() {
   const mobileNavStateRef = useRef({
     settingsOpen: false,
     shortcutsOpen: false,
+    commandPaletteOpen: false,
+    insightsOpen: false,
+    templatesOpen: false,
+    shareListOpen: false,
+    printListOpen: false,
+    whatsNewOpen: false,
+    filterModalOpen: false,
+    mobileAddOpen: false,
+    listMenuOpen: false,
+    mobileSearchMenuOpen: false,
     taskDatePickerOpen: false,
     contextMenuOpen: false,
     selectedCount: 0,
@@ -847,12 +859,49 @@ export function App() {
   mobileNavStateRef.current = {
     settingsOpen,
     shortcutsOpen,
+    commandPaletteOpen,
+    insightsOpen,
+    templatesOpen,
+    shareListOpen: Boolean(shareListId),
+    printListOpen: Boolean(printListId),
+    whatsNewOpen,
+    filterModalOpen: mobileNavStateRef.current.filterModalOpen,
+    mobileAddOpen,
+    listMenuOpen,
+    mobileSearchMenuOpen,
     taskDatePickerOpen,
     contextMenuOpen: Boolean(contextMenu),
     selectedCount: selectedIds.size,
     selectedItemId,
     mobileView,
   };
+
+  const hasTransientMobileOverlay = Boolean(
+    commandPaletteOpen ||
+    insightsOpen ||
+    templatesOpen ||
+    shareListId ||
+    printListId ||
+    whatsNewOpen ||
+    mobileAddOpen ||
+    listMenuOpen ||
+    mobileSearchMenuOpen
+  );
+
+  useEffect(() => {
+    const isMobile = window.matchMedia('(max-width: 767px)').matches;
+    if (!isMobile) return;
+    if (hasTransientMobileOverlay && !overlayHistoryPushedRef.current) {
+      overlayHistoryPushedRef.current = true;
+      window.history.pushState({ ...(window.history.state ?? {}), mobileOverlay: true }, '');
+    } else if (!hasTransientMobileOverlay && overlayHistoryPushedRef.current) {
+      overlayHistoryPushedRef.current = false;
+      if (window.history.state?.mobileOverlay) {
+        suppressPopStateCountRef.current += 1;
+        window.history.back();
+      }
+    }
+  }, [hasTransientMobileOverlay]);
 
   useEffect(() => {
     const isMobile = window.matchMedia('(max-width: 767px)').matches;
@@ -905,11 +954,6 @@ export function App() {
   }, [mobileView]);
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem('todo_current_mobile_view', mobileView);
-    } catch {
-      // ignore storage errors
-    }
     const isMobile = window.matchMedia('(max-width: 767px)').matches;
     if (!isMobile) return;
     if (selectedItemId !== null && !detailHistoryPushedRef.current) {
@@ -937,48 +981,99 @@ export function App() {
     }
   }, [selectedIds.size]);
 
+  const performMobileBackAction = (action: ReturnType<typeof resolveMobileBackAction>) => {
+    switch (action) {
+      case 'close-settings':
+        settingsHistoryPushedRef.current = false;
+        setSettingsOpen(false);
+        setSettingsFocus(null);
+        break;
+      case 'close-shortcuts':
+        shortcutsHistoryPushedRef.current = false;
+        setShortcutsOpen(false);
+        break;
+      case 'close-command-palette':
+        overlayHistoryPushedRef.current = false;
+        setCommandPaletteOpen(false);
+        break;
+      case 'close-insights':
+        overlayHistoryPushedRef.current = false;
+        setInsightsOpen(false);
+        break;
+      case 'close-templates':
+        overlayHistoryPushedRef.current = false;
+        setTemplatesOpen(false);
+        break;
+      case 'close-share':
+        overlayHistoryPushedRef.current = false;
+        setShareListId(null);
+        break;
+      case 'close-print':
+        overlayHistoryPushedRef.current = false;
+        setPrintListId(null);
+        break;
+      case 'close-whats-new':
+        overlayHistoryPushedRef.current = false;
+        setWhatsNewOpen(false);
+        break;
+      case 'close-filter-modal':
+        filterHistoryPushedRef.current = false;
+        setFilterModalState({ open: false, editing: null });
+        break;
+      case 'close-mobile-add':
+        overlayHistoryPushedRef.current = false;
+        setMobileAddOpen(false);
+        setAddDueMenuOpen(false);
+        setAddDueCalendarOpen(false);
+        setAddRemindMenuOpen(false);
+        setAddRemindCalendarOpen(false);
+        setAddRepeatMenuOpen(false);
+        break;
+      case 'close-list-menu':
+        overlayHistoryPushedRef.current = false;
+        setListMenuOpen(false);
+        setListOptionsSortOpen(false);
+        setListOptionsSortPosition(null);
+        break;
+      case 'close-search-menu':
+        overlayHistoryPushedRef.current = false;
+        setMobileSearchMenuOpen(false);
+        break;
+      case 'close-date-picker':
+        setTaskDatePickerOpen(false);
+        break;
+      case 'close-context-menu':
+        setContextMenu(null);
+        setTaskSubmenu(null);
+        break;
+      case 'clear-selection':
+        selectionHistoryPushedRef.current = false;
+        setSelectedIds(new Set());
+        break;
+      case 'close-detail':
+        detailHistoryPushedRef.current = false;
+        setSelectedItemId(null);
+        break;
+      case 'go-home':
+        mobileViewHistoryPushedRef.current = false;
+        setSearchQuery('');
+        setMobileSearchMenuOpen(false);
+        setMobileView('home');
+        break;
+      case 'none':
+        break;
+    }
+  };
+
   useEffect(() => {
     const onPopState = () => {
       if (suppressPopStateCountRef.current > 0) {
         suppressPopStateCountRef.current -= 1;
         return;
       }
-      const state = mobileNavStateRef.current;
-      if (settingsHistoryPushedRef.current || state.settingsOpen) {
-        settingsHistoryPushedRef.current = false;
-        setSettingsOpen(false);
-        setSettingsFocus(null);
-        return;
-      }
-      if (shortcutsHistoryPushedRef.current || state.shortcutsOpen) {
-        shortcutsHistoryPushedRef.current = false;
-        setShortcutsOpen(false);
-        return;
-      }
-      if (state.taskDatePickerOpen) {
-        setTaskDatePickerOpen(false);
-        return;
-      }
-      if (state.contextMenuOpen) {
-        setContextMenu(null);
-        setTaskSubmenu(null);
-        return;
-      }
-      if (selectionHistoryPushedRef.current || state.selectedCount > 0) {
-        selectionHistoryPushedRef.current = false;
-        setSelectedIds(new Set());
-        return;
-      }
-      if (detailHistoryPushedRef.current || state.selectedItemId !== null) {
-        detailHistoryPushedRef.current = false;
-        setSelectedItemId(null);
-        return;
-      }
-      if (mobileViewHistoryPushedRef.current || state.mobileView !== 'home') {
-        mobileViewHistoryPushedRef.current = false;
-        setSearchQuery('');
-        setMobileSearchMenuOpen(false);
-        setMobileView('home');
+      const action = resolveMobileBackAction(mobileNavStateRef.current);
+      if (action !== 'none') {
+        performMobileBackAction(action);
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -991,12 +1086,14 @@ export function App() {
     let tracking = false;
     let swipeDirection: PredictiveBackDirection = 1;
     let swipeTarget: PredictiveBackTarget = null;
+    let tickedReady = false;
 
     const resetEdgeSwipe = () => {
+      tickedReady = false;
       setEdgeSwipe((prev) =>
-        prev.progress === 0 && prev.target === null
+        prev.progress === 0 && prev.target === null && !prev.ready
           ? prev
-          : { target: null, progress: 0, direction: 1 }
+          : { target: null, progress: 0, direction: 1, ready: false }
       );
     };
 
@@ -1005,16 +1102,27 @@ export function App() {
         tracking = false;
         return;
       }
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"], .custom-calendar-picker')) {
+        tracking = false;
+        return;
+      }
       const state = mobileNavStateRef.current;
       const target = resolveEdgeSwipeTarget(state);
-      const allowRightEdge = target === 'settings' || target === 'shortcuts';
+      const allowRightEdge = target === 'settings' || target === 'shortcuts' || target === 'detail' || target === 'main';
       const touch = e.touches[0];
       const direction = detectEdgeSwipeStart(touch.clientX, window.innerWidth, allowRightEdge);
-      if (direction !== null) {
+      // In iOS Safari browser tabs, yield left-edge swipes to Safari's native back gesture
+      if (direction === 1 && isIOSDevice() && !isStandaloneMode()) {
+        tracking = false;
+        swipeTarget = null;
+        return;
+      }
+      if (direction !== null && target !== null) {
         startX = touch.clientX;
         startY = touch.clientY;
         swipeDirection = direction;
         swipeTarget = target;
+        tickedReady = false;
         tracking = true;
       } else {
         tracking = false;
@@ -1028,8 +1136,19 @@ export function App() {
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
       const progress = computePredictiveBackProgress(dx, dy, swipeDirection);
+      const ready = shouldCommitPredictiveBack(dx, dy, swipeDirection);
+      if (ready && !tickedReady) {
+        tickedReady = true;
+        try {
+          navigator.vibrate?.(10);
+        } catch {
+          // ignore unsupported vibrate
+        }
+      } else if (!ready) {
+        tickedReady = false;
+      }
       if (progress > 0 && swipeTarget !== null) {
-        setEdgeSwipe({ target: swipeTarget, progress, direction: swipeDirection });
+        setEdgeSwipe({ target: swipeTarget, progress, direction: swipeDirection, ready });
       }
     };
 
@@ -1043,36 +1162,7 @@ export function App() {
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
       if (shouldCommitPredictiveBack(dx, dy, direction)) {
-        const action = resolveMobileBackAction(mobileNavStateRef.current);
-        switch (action) {
-          case 'close-settings':
-            setSettingsOpen(false);
-            setSettingsFocus(null);
-            break;
-          case 'close-shortcuts':
-            setShortcutsOpen(false);
-            break;
-          case 'close-date-picker':
-            setTaskDatePickerOpen(false);
-            break;
-          case 'close-context-menu':
-            setContextMenu(null);
-            setTaskSubmenu(null);
-            break;
-          case 'clear-selection':
-            setSelectedIds(new Set());
-            break;
-          case 'close-detail':
-            setSelectedItemId(null);
-            break;
-          case 'go-home':
-            setSearchQuery('');
-            setMobileSearchMenuOpen(false);
-            setMobileView('home');
-            break;
-          case 'none':
-            break;
-        }
+        performMobileBackAction(resolveMobileBackAction(mobileNavStateRef.current));
       }
     };
 
@@ -1192,6 +1282,50 @@ const [filterModalState, setFilterModalState] = useState<{ open: boolean; editin
   open: false,
   editing: null,
 });
+mobileNavStateRef.current.filterModalOpen = filterModalState.open;
+const filterHistoryPushedRef = useRef(false);
+useEffect(() => {
+  const isMobile = window.matchMedia('(max-width: 767px)').matches;
+  if (!isMobile) return;
+  if (filterModalState.open && !filterHistoryPushedRef.current) {
+    filterHistoryPushedRef.current = true;
+    window.history.pushState({ ...(window.history.state ?? {}), mobileFilterModal: true }, '');
+  } else if (!filterModalState.open && filterHistoryPushedRef.current) {
+    filterHistoryPushedRef.current = false;
+    if (window.history.state?.mobileFilterModal) {
+      suppressPopStateCountRef.current += 1;
+      window.history.back();
+    }
+  }
+}, [filterModalState.open]);
+const [mobileViewportRect, setMobileViewportRect] = useState<{ top: number; height: number } | null>(null);
+const [mobileAddDragY, setMobileAddDragY] = useState(0);
+const mobileAddDragRef = useRef<{ startY: number; dragging: boolean } | null>(null);
+
+useEffect(() => {
+  if (!mobileAddOpen) {
+    setMobileViewportRect(null);
+    setMobileAddDragY(0);
+    return;
+  }
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const syncViewport = () => {
+    const occluded = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    if (occluded > 60 || vv.offsetTop > 0) {
+      setMobileViewportRect({ top: Math.round(vv.offsetTop), height: Math.round(vv.height) });
+    } else {
+      setMobileViewportRect(null);
+    }
+  };
+  syncViewport();
+  vv.addEventListener('resize', syncViewport);
+  vv.addEventListener('scroll', syncViewport);
+  return () => {
+    vv.removeEventListener('resize', syncViewport);
+    vv.removeEventListener('scroll', syncViewport);
+  };
+}, [mobileAddOpen]);
 const [gridEditId, setGridEditId] = useState<string | null>(null);
 const [gridEditText, setGridEditText] = useState('');
   const [collapsedLists, setCollapsedLists] = useState<Record<string, boolean>>(() => {
@@ -4711,9 +4845,10 @@ const [gridEditText, setGridEditText] = useState('');
             </button>
             <input
               ref={mobileSearchInputRef}
-              type="text"
+              type="search"
+              enterKeyHint="search"
               className="mobile-search-input"
-              placeholder="Search"
+              placeholder="Search tasks, notes, steps…"
               aria-label="Search tasks"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -6722,6 +6857,11 @@ const [gridEditText, setGridEditText] = useState('');
         {mobileAddOpen && (
           <div
             className="mobile-quick-add-backdrop"
+            style={
+              mobileViewportRect
+                ? { top: `${mobileViewportRect.top}px`, height: `${mobileViewportRect.height}px`, bottom: 'auto' }
+                : undefined
+            }
             onClick={() => {
               setMobileAddOpen(false);
               setAddDueMenuOpen(false);
@@ -6729,11 +6869,49 @@ const [gridEditText, setGridEditText] = useState('');
               setAddRemindMenuOpen(false);
               setAddRemindCalendarOpen(false);
               setAddRepeatMenuOpen(false);
+              setMobileAddDragY(0);
             }}
           >
             <form
               className="mobile-quick-add-sheet"
+              style={
+                mobileAddDragY > 0
+                  ? { transform: `translateY(${mobileAddDragY}px)`, transition: 'none' }
+                  : undefined
+              }
               onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => {
+                if (e.touches.length !== 1) return;
+                const target = e.target as HTMLElement | null;
+                if (target?.closest('.mobile-quick-add-picker-panel, .mobile-quick-add-actions')) return;
+                mobileAddDragRef.current = { startY: e.touches[0].clientY, dragging: false };
+              }}
+              onTouchMove={(e) => {
+                const drag = mobileAddDragRef.current;
+                if (!drag || e.touches.length !== 1) return;
+                const dy = e.touches[0].clientY - drag.startY;
+                if (dy > 8) {
+                  drag.dragging = true;
+                  setMobileAddDragY(Math.min(220, dy));
+                }
+              }}
+              onTouchEnd={() => {
+                const drag = mobileAddDragRef.current;
+                mobileAddDragRef.current = null;
+                if (drag?.dragging && mobileAddDragY > 85) {
+                  setMobileAddOpen(false);
+                  setAddDueMenuOpen(false);
+                  setAddDueCalendarOpen(false);
+                  setAddRemindMenuOpen(false);
+                  setAddRemindCalendarOpen(false);
+                  setAddRepeatMenuOpen(false);
+                }
+                setMobileAddDragY(0);
+              }}
+              onTouchCancel={() => {
+                mobileAddDragRef.current = null;
+                setMobileAddDragY(0);
+              }}
               onSubmit={async (e) => {
                 await handleAddItem(e);
                 setAddDueMenuOpen(false);
@@ -6744,6 +6922,7 @@ const [gridEditText, setGridEditText] = useState('');
                 mobileAddInputRef.current?.focus();
               }}
             >
+              <div className="sheet-drag-handle" aria-hidden="true" />
               {(addDueMenuOpen || addDueCalendarOpen || addRemindMenuOpen || addRemindCalendarOpen || addRepeatMenuOpen) && (
                 <div className="mobile-quick-add-picker-panel">
                   {addDueMenuOpen && (
@@ -6833,6 +7012,7 @@ const [gridEditText, setGridEditText] = useState('');
                 <input
                   ref={mobileAddInputRef}
                   type="text"
+                  enterKeyHint="done"
                   placeholder={voiceListening ? 'Listening… speak your task' : 'Add a task'}
                   aria-label="Add a task"
                   value={newItemText}
@@ -6882,7 +7062,15 @@ const [gridEditText, setGridEditText] = useState('');
                     <rect x="3" y="4" width="18" height="18" rx="2" />
                     <path d="M16 2v4M8 2v4M3 10h18" />
                   </svg>
-                  <span>{addDueDate ? `Due ${addDueDate}` : 'Set due date'}</span>
+                  <span>
+                    {addDueDate
+                      ? addDueDate === todayStr
+                        ? 'Today'
+                        : addDueDate === tomorrowStr
+                          ? 'Tomorrow'
+                          : new Date(`${addDueDate}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' })
+                      : 'Set due date'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -6975,7 +7163,7 @@ const [gridEditText, setGridEditText] = useState('');
           }}
         />
         <div
-          className="context-menu"
+          className="context-menu context-menu-mobile-sheet"
           onClickCapture={(e) => {
             if (Date.now() - taskMenuOpenedAtRef.current < 500) {
               e.preventDefault();
@@ -6995,6 +7183,7 @@ const [gridEditText, setGridEditText] = useState('');
           }}
           onClick={(e) => e.stopPropagation()}
         >
+          <div className="sheet-drag-handle mobile-only-handle" aria-hidden="true" />
           {contextMenu.item.deletedAtMs ? (
             <>
               <button
@@ -7523,6 +7712,153 @@ const [gridEditText, setGridEditText] = useState('');
           <span>{isRefreshing ? 'Refreshing…' : pullRefreshY >= 64 ? 'Release to refresh' : 'Pull to refresh'}</span>
         </div>
       )}
+      {edgeSwipe.target !== null && edgeSwipe.progress > 0.08 && (
+        <div
+          className={`edge-back-indicator ${edgeSwipe.direction === -1 ? 'from-right' : 'from-left'} ${edgeSwipe.ready ? 'ready' : ''}`}
+          aria-hidden="true"
+          style={{
+            opacity: Math.min(1, edgeSwipe.progress * 1.6),
+            transform: `translate3d(${Math.round(edgeSwipe.direction * Math.min(1, edgeSwipe.progress) * 28)}px, -50%, 0) scale(${(0.75 + Math.min(1, edgeSwipe.progress) * 0.25).toFixed(3)})`,
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            {edgeSwipe.direction === -1 ? (
+              <path d="m9 6 6 6-6 6" />
+            ) : (
+              <path d="m15 18-6-6 6-6" />
+            )}
+          </svg>
+        </div>
+      )}
+      {selectedIds.size > 0 && (() => {
+        const pool = selection.type === 'smart' && selection.id === 'trash' ? trashedItems : sortedVisible;
+        const selectedItems = pool.filter((i) => selectedIds.has(i.id));
+        if (selectedItems.length === 0) return null;
+        const inTrash = selection.type === 'smart' && selection.id === 'trash';
+        const allDone = selectedItems.every((i) => i.done);
+        const allStarred = selectedItems.every((i) => i.important);
+        return (
+          <div className="mobile-selection-bar" role="toolbar" aria-label="Selected tasks actions">
+            <button
+              type="button"
+              className="mobile-selection-close"
+              onClick={() => setSelectedIds(new Set())}
+              aria-label="Clear selection"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+            <span className="mobile-selection-count">{selectedItems.length} selected</span>
+            <div className="mobile-selection-actions">
+              {inTrash ? (
+                <>
+                  <button
+                    type="button"
+                    className="mobile-selection-btn"
+                    aria-label="Restore selected"
+                    onClick={() => {
+                      const snapshot = [...selectedItems];
+                      setSelectedIds(new Set());
+                      void Promise.all(snapshot.map((i) => handleRestoreItem(i)));
+                    }}
+                  >
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    className="mobile-selection-btn danger"
+                    aria-label="Delete selected forever"
+                    onClick={() => {
+                      const snapshot = [...selectedItems];
+                      setSelectedIds(new Set());
+                      void Promise.all(snapshot.map((i) => handlePermanentDeleteItem(i)));
+                    }}
+                  >
+                    Delete
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="mobile-selection-btn"
+                    aria-label={allDone ? 'Mark incomplete' : 'Mark complete'}
+                    title={allDone ? 'Mark incomplete' : 'Mark complete'}
+                    onClick={() => {
+                      const snapshot = [...selectedItems];
+                      const nextDone = !allDone;
+                      setSelectedIds(new Set());
+                      void Promise.all(
+                        snapshot.map((i) =>
+                          handleUpdateItem(i, { done: nextDone, completedAtMs: nextDone ? Date.now() : null })
+                        )
+                      );
+                    }}
+                  >
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={`mobile-selection-btn ${allStarred ? 'active' : ''}`}
+                    aria-label={allStarred ? 'Remove importance' : 'Mark important'}
+                    title={allStarred ? 'Remove importance' : 'Mark important'}
+                    onClick={() => {
+                      const snapshot = [...selectedItems];
+                      const nextImportant = !allStarred;
+                      setSelectedIds(new Set());
+                      void Promise.all(snapshot.map((i) => handleUpdateItem(i, { important: nextImportant })));
+                    }}
+                  >
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill={allStarred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="mobile-selection-btn"
+                    aria-label="More actions"
+                    title="More actions"
+                    onClick={() => {
+                      taskMenuOpenedAtRef.current = Date.now();
+                      setContextMenu({
+                        x: Math.round(window.innerWidth / 2),
+                        y: Math.round(window.innerHeight - 280),
+                        item: selectedItems[0],
+                      });
+                    }}
+                  >
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="5" cy="12" r="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <circle cx="19" cy="12" r="2" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="mobile-selection-btn danger"
+                    aria-label="Delete selected"
+                    title="Delete selected"
+                    onClick={() => {
+                      const snapshot = [...selectedItems];
+                      setSelectedIds(new Set());
+                      void Promise.all(snapshot.map((i) => handleDeleteItem(i)));
+                    }}
+                  >
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                      <path d="M10 11v6M14 11v6" />
+                    </svg>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
       {clipboardPresence.shouldRender && renderedClipboard && (
         <div
           className={`clipboard-toast ${clipboardPresence.isExiting ? 'exiting' : ''}`}
@@ -7752,6 +8088,8 @@ const [gridEditText, setGridEditText] = useState('');
             typingPeers={getTypingPeersForTask(renderedDetailItem.id)}
             onTypingActivity={reportListTyping}
             exiting={detailPresence.isExiting}
+            predictiveBackProgress={edgeSwipe.target === 'detail' ? edgeSwipe.progress : 0}
+            predictiveBackDirection={edgeSwipe.direction}
             onStartFocus={(t, minutes) => {
               setFocusInitialMinutes(minutes);
               setFocusTaskId(t.id);
@@ -7767,7 +8105,7 @@ const [gridEditText, setGridEditText] = useState('');
       {installPrompt && (
         <button
           type="button"
-          className="chip-btn"
+          className="chip-btn pwa-inline-install-btn"
           style={{ position: 'fixed', bottom: '16px', right: '16px', zIndex: 'var(--z-toast, 100)' }}
           onClick={async () => {
             await installPrompt.prompt?.();

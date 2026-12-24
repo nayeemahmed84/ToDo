@@ -65,7 +65,9 @@ export function TaskRow({
   const [swipeX, setSwipeX] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
   const [touchDragY, setTouchDragY] = useState(0);
-  const swipeStartRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number; active: boolean; thresholdCrossed: boolean } | null>(null);
+  const touchOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const lastDropElRef = useRef<HTMLElement | null>(null);
   const touchReorderRef = useRef<{
     ready: boolean;
     active: boolean;
@@ -79,6 +81,17 @@ export function TaskRow({
   const [dropPosition, setDropPosition] = useState<'before' | 'after' | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressedRef = useRef(false);
+
+  const SWIPE_COMPLETE_THRESHOLD = 72;
+  const SWIPE_DELETE_THRESHOLD = -85;
+  const LONG_PRESS_SLOP_PX = 8;
+
+  const clearTouchDropIndicator = () => {
+    if (lastDropElRef.current) {
+      lastDropElRef.current.classList.remove('drop-before', 'drop-after');
+      lastDropElRef.current = null;
+    }
+  };
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -189,13 +202,23 @@ export function TaskRow({
       }}
       onTouchStart={(event) => {
         const target = event.target;
-        if (target instanceof Element && target.closest('input, .star-btn')) return;
+        if (target instanceof Element && target.closest('input, .star-btn, .task-meta-tag')) return;
         const touch = event.touches[0];
         const coords = touch ? { x: touch.clientX, y: touch.clientY } : undefined;
-        if (onDelete && touch && window.matchMedia('(max-width: 767px)').matches) {
-          swipeStartRef.current = { x: touch.clientX, y: touch.clientY, active: false };
+        const isMobile = window.matchMedia('(max-width: 767px)').matches;
+        if (touch && isMobile) {
+          touchOriginRef.current = { x: touch.clientX, y: touch.clientY };
+          swipeStartRef.current = {
+            x: touch.clientX,
+            y: touch.clientY,
+            active: false,
+            thresholdCrossed: false,
+          };
+        } else {
+          touchOriginRef.current = null;
+          swipeStartRef.current = null;
         }
-        if (reorderable && touch && window.matchMedia('(max-width: 767px)').matches) {
+        if (reorderable && touch && isMobile) {
           touchReorderRef.current = {
             ready: false,
             active: false,
@@ -204,11 +227,14 @@ export function TaskRow({
             targetId: null,
             insertAfter: false,
           };
+        } else {
+          touchReorderRef.current = null;
         }
         clearLongPress();
         longPressedRef.current = false;
         longPressTimerRef.current = window.setTimeout(() => {
           longPressedRef.current = true;
+          swipeStartRef.current = null;
           if (touchReorderRef.current) {
             touchReorderRef.current.ready = true;
             setDragging(true);
@@ -218,9 +244,14 @@ export function TaskRow({
               // ignore unsupported vibrate
             }
           } else {
+            try {
+              navigator.vibrate?.(12);
+            } catch {
+              // ignore unsupported vibrate
+            }
             onLongPress?.(item, coords);
           }
-        }, 450);
+        }, 420);
       }}
       onTouchMove={(event) => {
         const reorder = touchReorderRef.current;
@@ -235,41 +266,89 @@ export function TaskRow({
           if (reorder.active) {
             setTouchDragY(dy);
             const el = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('li.task-row[data-flip-id]');
-            if (el instanceof HTMLElement) {
-              const tid = el.dataset.flipId;
-              if (tid && tid !== item.id) {
-                const rect = el.getBoundingClientRect();
-                reorder.targetId = tid;
-                reorder.insertAfter = touch.clientY > rect.top + rect.height / 2;
+            if (el instanceof HTMLElement && el.dataset.flipId && el.dataset.flipId !== item.id) {
+              const rect = el.getBoundingClientRect();
+              const insertAfter = touch.clientY > rect.top + rect.height / 2;
+              reorder.targetId = el.dataset.flipId;
+              reorder.insertAfter = insertAfter;
+              if (lastDropElRef.current && lastDropElRef.current !== el) {
+                lastDropElRef.current.classList.remove('drop-before', 'drop-after');
               }
+              el.classList.toggle('drop-after', insertAfter);
+              el.classList.toggle('drop-before', !insertAfter);
+              lastDropElRef.current = el;
+            } else {
+              clearTouchDropIndicator();
             }
             return;
           }
         }
-        clearLongPress();
-        if (!reorder?.ready) {
-          touchReorderRef.current = null;
+        const origin = touchOriginRef.current;
+        if (origin && event.touches.length === 1) {
+          const t = event.touches[0];
+          if (
+            Math.abs(t.clientX - origin.x) > LONG_PRESS_SLOP_PX ||
+            Math.abs(t.clientY - origin.y) > LONG_PRESS_SLOP_PX
+          ) {
+            clearLongPress();
+            if (!reorder?.ready) {
+              touchReorderRef.current = null;
+            }
+          }
+        } else {
+          clearLongPress();
+          if (!reorder?.ready) {
+            touchReorderRef.current = null;
+          }
         }
         const start = swipeStartRef.current;
         if (!start || event.touches.length !== 1) return;
         const touch = event.touches[0];
         const dx = touch.clientX - start.x;
         const dy = touch.clientY - start.y;
+        const canSwipeLeft = Boolean(onDelete);
+        const canSwipeRight = true;
         if (!start.active) {
-          if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          // Do not steal edge-back gestures starting within 28px of viewport edges
+          const nearEdge = start.x <= 28 || (window.innerWidth > 0 && start.x >= window.innerWidth - 28);
+          if (nearEdge) {
+            swipeStartRef.current = null;
+            return;
+          }
+          if (
+            ((dx < -10 && canSwipeLeft) || (dx > 10 && canSwipeRight)) &&
+            Math.abs(dx) > Math.abs(dy) * 1.25
+          ) {
             start.active = true;
             setIsSwiping(true);
-          } else if (Math.abs(dy) > 10 || dx > 10) {
+            clearLongPress();
+          } else if (Math.abs(dy) > 10) {
             swipeStartRef.current = null;
             return;
           }
         }
         if (start.active) {
-          setSwipeX(Math.max(-140, Math.min(0, dx)));
+          const minX = canSwipeLeft ? -140 : 0;
+          const maxX = canSwipeRight ? 128 : 0;
+          const nextX = Math.max(minX, Math.min(maxX, dx));
+          const crossed = nextX <= SWIPE_DELETE_THRESHOLD || nextX >= SWIPE_COMPLETE_THRESHOLD;
+          if (crossed && !start.thresholdCrossed) {
+            start.thresholdCrossed = true;
+            try {
+              navigator.vibrate?.(10);
+            } catch {
+              // ignore unsupported vibrate
+            }
+          } else if (!crossed) {
+            start.thresholdCrossed = false;
+          }
+          setSwipeX(nextX);
         }
       }}
       onTouchEnd={() => {
         clearLongPress();
+        clearTouchDropIndicator();
+        touchOriginRef.current = null;
         setDragging(false);
         setTouchDragY(0);
         const reorder = touchReorderRef.current;
@@ -282,8 +361,10 @@ export function TaskRow({
           }
         }
         if (swipeStartRef.current?.active) {
-          if (swipeX <= -85) {
-            onDelete?.(item);
+          if (swipeX <= SWIPE_DELETE_THRESHOLD && onDelete) {
+            onDelete(item);
+          } else if (swipeX >= SWIPE_COMPLETE_THRESHOLD) {
+            onToggleDone(item);
           }
           setSwipeX(0);
           setIsSwiping(false);
@@ -292,18 +373,47 @@ export function TaskRow({
       }}
       onTouchCancel={() => {
         clearLongPress();
+        clearTouchDropIndicator();
+        touchOriginRef.current = null;
         setDragging(false);
         setTouchDragY(0);
+        touchReorderRef.current = null;
         swipeStartRef.current = null;
         setSwipeX(0);
         setIsSwiping(false);
       }}
     >
+      {swipeX > 0 && (
+        <div
+          className={`task-swipe-complete-bg ${swipeX >= SWIPE_COMPLETE_THRESHOLD ? 'ready' : ''}`}
+          aria-hidden="true"
+        >
+          <span className="task-swipe-action-inner">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              {item.done ? (
+                <>
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <path d="M3 3v5h5" />
+                </>
+              ) : (
+                <path d="M20 6 9 17l-5-5" />
+              )}
+            </svg>
+            <span>{item.done ? 'Undo' : 'Done'}</span>
+          </span>
+        </div>
+      )}
       {swipeX < 0 && (
-        <div className="task-swipe-delete-bg" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          </svg>
+        <div
+          className={`task-swipe-delete-bg ${swipeX <= SWIPE_DELETE_THRESHOLD ? 'ready' : ''}`}
+          aria-hidden="true"
+        >
+          <span className="task-swipe-action-inner">
+            <span>Delete</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          </span>
         </div>
       )}
       <div
@@ -317,13 +427,15 @@ export function TaskRow({
           transition: isSwiping ? 'none' : 'transform 0.2s ease',
         }}
       >
-      <input
-        type="checkbox"
-        className="circle-check"
-        checked={item.done}
-        onChange={handleCheckbox}
-        aria-label={`${item.done ? 'Mark incomplete' : 'Mark complete'}: ${item.text}`}
-      />
+      <label className="task-check-hit" onClick={(e) => e.stopPropagation()}>
+        <input
+          type="checkbox"
+          className="circle-check"
+          checked={item.done}
+          onChange={handleCheckbox}
+          aria-label={`${item.done ? 'Mark incomplete' : 'Mark complete'}: ${item.text}`}
+        />
+      </label>
       <button
         type="button"
         className="task-body"
